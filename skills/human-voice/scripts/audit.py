@@ -1,0 +1,1106 @@
+#!/usr/bin/env python3
+"""
+audit.py — Quantified AI-Writing Diagnostic, Over-Humanization Guard,
+           Fact-Lock Diff, and Term-Lock Checker (Zero Dependencies).
+
+Evaluates prose across 5 core AI-risk dimensions (0-100, lower = more human):
+  1. lexical_cliche     (0.28)
+  2. syntax_template    (0.22)
+  3. rhythm_uniformity  (0.20)
+  4. structural_formula (0.16)
+  5. abstract_vagueness (0.14)
+
+Plus:
+  - over_humanization_score (0-100): guards against try-hard / clickbait / greasy slang
+  - fact_lock (on --compare): diffs numbers, versions, dates, inline code
+  - term_lock (via --lock-terms): enforces 100% preservation of domain terminology
+"""
+
+from __future__ import annotations
+
+import argparse
+from dataclasses import asdict, dataclass
+import json
+from pathlib import Path
+import re
+import sys
+from typing import Any
+
+SCRIPT_DIR = Path(__file__).resolve().parent
+if str(SCRIPT_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPT_DIR))
+
+from text_utils import (  # noqa: E402
+    SentenceItem,
+    count_hr_and_emojis,
+    detect_language,
+    extract_clause_lengths,
+    extract_fact_tokens,
+    extract_prose_structure,
+    mean_std_cv,
+    strip_fenced_code_blocks,
+)
+
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+if hasattr(sys.stderr, "reconfigure"):
+    sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+
+
+WEIGHTS = {
+    "lexical_cliche": 0.28,
+    "syntax_template": 0.22,
+    "rhythm_uniformity": 0.20,
+    "structural_formula": 0.16,
+    "abstract_vagueness": 0.14,
+}
+
+# L1 Chinese Clichés (word, severity weight)
+ZH_HIGH_CLICHES: list[tuple[str, float]] = [
+    ("值得注意的是", 2.0),
+    ("需要指出的是", 2.0),
+    ("不可否认的是", 1.8),
+    ("综上所述", 2.2),
+    ("总而言之", 2.0),
+    ("由此可见", 1.8),
+    ("由此不难看出", 2.0),
+    ("毫无疑问", 1.6),
+    ("归根结底", 1.6),
+    ("在此背景下", 1.8),
+    ("不仅如此", 1.5),
+    ("换言之", 1.5),
+    ("换句话说", 1.5),
+    ("不难发现", 1.6),
+    ("赋能", 1.8),
+    ("抓手", 1.8),
+    ("闭环", 1.6),
+    ("全链路", 1.8),
+    ("生态位", 1.8),
+    ("降本增效", 1.7),
+    ("深度融合", 1.6),
+    ("重塑", 1.4),
+    ("颠覆性", 1.6),
+    ("里程碑式", 1.7),
+    ("新范式", 1.8),
+    ("双刃剑", 1.8),
+    ("不可或缺", 1.6),
+    ("至关重要的作用", 1.9),
+    ("保驾护航", 2.0),
+    ("对齐颗粒度", 2.0),
+    ("形成合力", 1.8),
+    ("组合拳", 1.8),
+    ("高质量发展", 2.0),
+    ("彰显了", 1.8),
+    ("深刻叩问", 2.2),
+    ("破局密钥", 2.2),
+    ("时代车轮", 2.2),
+]
+
+ZH_MID_CLICHES: list[tuple[str, float]] = [
+    ("此外", 0.9),
+    ("与此同时", 1.1),
+    ("显著提升", 1.1),
+    ("极大提升", 1.1),
+    ("极大地", 1.0),
+    ("有效提升", 1.0),
+    ("至关重要", 1.1),
+    ("显而易见", 1.1),
+    ("深远影响", 1.2),
+    ("切实可行", 1.1),
+    ("全方位", 1.1),
+    ("多维度", 1.1),
+    ("痛点", 0.9),
+    ("瓶颈", 0.8),
+    ("契机", 1.0),
+    ("底层逻辑", 1.3),
+    ("顶层设计", 1.3),
+]
+
+# L1 English Clichés (regex, weight)
+EN_HIGH_CLICHES: list[tuple[str, float]] = [
+    (r"\bdelve\w*\b", 2.2),
+    (r"\btapestry\b", 2.4),
+    (r"\btestament\b", 2.2),
+    (r"\bbeacon\b", 2.0),
+    (r"\bnexus\b", 2.0),
+    (r"\bparadigm(?:\s+shift)?\b", 1.9),
+    (r"\bsynerg\w+\b", 1.9),
+    (r"\bholistic\b", 1.8),
+    (r"\bmultifaceted\b", 1.9),
+    (r"\bintricate\b", 1.6),
+    (r"\bpivotal\b", 1.8),
+    (r"\bparamount\b", 1.8),
+    (r"\bunderscore[sd]?\b", 1.7),
+    (r"\bgroundbreaking\b", 2.0),
+    (r"\bgame[- ]changing\b", 2.0),
+    (r"\brevolutionize[sd]?\b", 2.0),
+    (r"\btransformative\b", 1.8),
+    (r"\bcutting[- ]edge\b", 1.7),
+    (r"\bseamless(?:ly)?\b", 1.7),
+    (r"\bunprecedented\b", 1.7),
+    (r"\bin today'?s fast-paced\b", 2.4),
+    (r"\bin conclusion\b", 2.0),
+    (r"\bit is worth noting\b", 2.0),
+    (r"\bhere'?s the thing\b", 1.6),
+    (r"\bat its core\b", 1.6),
+    (r"\blet that sink in\b", 2.2),
+    (r"\brest assured\b", 1.8),
+    (r"\bi hope this email finds you well\b", 2.4),
+]
+
+EN_MID_CLICHES: list[tuple[str, float]] = [
+    (r"\bmoreover\b", 1.1),
+    (r"\bfurthermore\b", 1.2),
+    (r"\badditionally\b", 1.0),
+    (r"\bconsequently\b", 1.0),
+    (r"\bultimately\b", 1.0),
+    (r"\blandscape\b", 1.2),
+    (r"\bfoster\w*\b", 1.2),
+    (r"\bharness\w*\b", 1.3),
+    (r"\bleverage[sd]?\b", 1.3),
+    (r"\bstreamline[sd]?\b", 1.3),
+    (r"\belevate[sd]?\b", 1.3),
+    (r"\bnuanced\b", 1.2),
+    (r"\bcrucial\b", 1.1),
+    (r"\bunlock(?:ing)?\b", 1.3),
+    (r"\bempower(?:ing|ed|s)?\b", 1.4),
+    (r"\brobust\b", 1.0),
+]
+
+# Translationese / stiff academic-report signals (checked conservatively)
+ZH_DE_CHAIN_RE = re.compile(r"[^，。！？\n]{2,14}的[^，。！？\n]{2,14}的[^，。！？\n]{2,14}的[^，。！？\n]{2,14}")
+ZH_BEI_PASSIVE_RE = re.compile(r"被[^，。！？\n]{1,10}(?:所|进行|予以|加以)")
+
+# Gen-2 Stealth AI signals: meta-signposting, op-ed clichés, register clashes
+ZH_META_SIGNPOST_PATTERNS: list[tuple[str, re.Pattern[str], float]] = [
+    ("实事求是/公道地说", re.compile(r"(?:先得|必须)?(?:实事求是|公道|客观|坦白)地说"), 1.6),
+    ("并不公道/有失公允", re.compile(r"(?:并|也)?不(?:算|够)?(?:公道|公平|客观)"), 1.5),
+    ("最先/同样绕不开", re.compile(r"(?:最先|首先|同样|也)?绕不开(?:的是)?"), 1.6),
+    ("分析…前/顺着…往下", re.compile(r"(?:分析|讨论|谈到)[^，。]{1,12}前[，,]|顺着[^，。]{1,16}往下(?:查|看|想|推)"), 1.7),
+    ("站在…角度/节点", re.compile(r"站在[^，。]{2,18}(?:角度|节点|立场|高度)(?:上)?(?:看|来说|而言)?"), 1.6),
+    ("算有了交代", re.compile(r"算(?:是)?有了(?:一个)?交代"), 1.6),
+]
+
+ZH_OPED_CLICHE_PATTERNS: list[tuple[str, re.Pattern[str], float]] = [
+    ("冷冰冰的解释", re.compile(r"冷冰冰的(?:解释|现实|数字|事实)"), 1.7),
+    ("真正让人发凉/刺痛", re.compile(r"(?:真正)?让人(?:发凉|脊背发凉|细思极恐|心惊)的是"), 1.8),
+    ("底线失守", re.compile(r"底线(?:彻底)?失守"), 1.5),
+    ("从来不是抽象口号", re.compile(r"从来不是(?:一句)?(?:抽象|空洞|遥远)的?(?:口号|概念|条文)"), 1.8),
+    ("只有…才算真正", re.compile(r"只有[^，。]{2,26}才算(?:真正)?(?:护住|守住|实现|落地|解决)"), 1.8),
+    ("出事只是早晚/拦不住", re.compile(r"(?:出事|爆发|失灵)只是(?:早晚|迟早)(?:的事)?"), 1.5),
+    ("跑成了潜规则", re.compile(r"跑成了[^，。]{0,8}潜规则"), 1.5),
+]
+
+ZH_REGISTER_CLASH_PATTERNS: list[tuple[str, re.Pattern[str], float]] = [
+    ("不用懂…凭常识", re.compile(r"(?:这事)?不用懂[^，。]{1,12}[，,]?(?:凭常识)?(?:就)?能看出"), 1.7),
+    ("总该有人…吧？", re.compile(r"总该有人[^？?\n]{1,14}吧[？?]"), 1.6),
+    ("说句大白话/单看结果", re.compile(r"说句(?:大白话|实在话)|^单看[^，。]{2,10}[，,]"), 1.4),
+]
+
+# Gen-2 L2 Enumeration & Rhetorical-Question Crutch
+ZH_COMMUNIQUE_ENUM_RE = re.compile(
+    r"(?:对[^，。；\n]{2,18}[，,][^，。；\n]{0,4}){2,}(?:也)?(?:对|追责)[^，。；\n]{2,18}"
+    r"|(?:[^，。；\n]{2,8}方[^，。；\n]{4,24}[，,]){2,}[^，。；\n]{2,8}方"
+)
+PARA_LEAD_TRANSITION_RE = re.compile(
+    r"^(?:分析[^，。]{1,12}前|顺着[^，。]{1,18}往下|[^，。]{2,8}之外[，,]|站在[^，。]{2,18}(?:角度|节点)|面对这种|单看[^，。]{2,10}[，,]|上《[^》]{1,16}》这门课|至于[^，。]{2,12}[，,]|反观[^，。]{2,12}|换个角度)"
+)
+PARA_END_CLINCHER_RE = re.compile(
+    r"(?:出事只是早晚|拦不住[^。]{1,8}|已行不通|根本谈不上[^。]{2,12}|哪项没算进去都会出故障|真正让人发凉|冷冰冰的解释|才是[^。]{2,12}|护住了[^。]{2,10})[。！!]?$"
+)
+PERSONA_COSPLAY_RE = re.compile(
+    r"(?:站在[^，。]{1,10}角度|按[^，。]{1,10}常识|学过[^，。]{1,14}的我|作为一名[^，。]{1,10}|上《[^》]{1,16}》这门课|工程上通常会)"
+)
+
+# L2 Syntax Templates: (name, regex, weight, min_hits_before_penalty)
+# min_hits_before_penalty=2 prevents false positives on normal human single usage
+SYNTAX_TEMPLATES: list[tuple[str, re.Pattern[str], float, int]] = [
+    ("不仅…而且/更是", re.compile(r"不仅(?:仅)?[^。！？\n]{1,35}(?:更是|而且|还|也)"), 1.8, 2),
+    ("不是…而是", re.compile(r"(?:从来)?不是[^。！？\n]{1,30}而是"), 1.6, 2),
+    ("与其说…不如说", re.compile(r"与其说[^。！？\n]{1,30}不如说"), 1.8, 2),
+    ("一方面…另一方面", re.compile(r"一方面[^。！？\n]{1,45}另一方面"), 2.0, 1),
+    ("在…背景下/浪潮下", re.compile(r"在[^，。！？\n]{2,25}的(?:大)?(?:背景|浪潮|趋势|格局|时代)下"), 1.9, 1),
+    ("从…到…无一不", re.compile(r"从[^，。！？\n]{1,18}到[^，。！？\n]{1,18}[，,]?(?:无一不|均|都)"), 1.6, 2),
+    (
+        "三联排比短语",
+        re.compile(
+            r"(?:提升了|降低了|优化了|增强了|实现了|推动了)[^，。！？\n]{2,14}[，、]"
+            r"(?:提升了|降低了|优化了|增强了|实现了|推动了)[^，。！？\n]{2,14}[，、]"
+            r"(?:提升了|降低了|优化了|增强了|实现了|推动了)"
+        ),
+        2.2,
+        1,
+    ),
+    (
+        "It's not just X, it's Y",
+        re.compile(r"\bit(?:'s| is)\s+not\s+(?:just|merely|only)\b[^.!?\n]{1,50}(?:—|--|;|:|,)\s*it(?:'s| is)\b", re.I),
+        2.2,
+        1,
+    ),
+    ("Not only ... but also", re.compile(r"\bnot only\b[^.!?\n]{1,55}\bbut(?:\s+also)?\b", re.I), 1.7, 2),
+    ("Serves as a testament", re.compile(r"\bserves?\s+as\s+a\s+(?:testament|reminder|beacon)\b", re.I), 2.2, 1),
+    ("Plays a crucial/pivotal role", re.compile(r"\bplays?\s+a\s+(?:crucial|pivotal|vital|key)\s+role\b", re.I), 1.9, 1),
+    ("Paves the way for", re.compile(r"\bpaves?\s+the\s+way\s+for\b", re.I), 1.9, 1),
+    ("From X to Y span", re.compile(r"\bfrom\s+[\w\s-]{2,25}\s+to\s+[\w\s-]{2,25},", re.I), 1.4, 2),
+]
+
+# L3 Formulaic Opening / Closing / False-balance signals
+OPENING_FORMULA_RE = re.compile(
+    r"(?:随着.{2,25}的(?:深入|发展|快速发展|普及|兴起|推进|演进)|在(?:当今|现代|数字化|信息)时代|近年来[，,].{2,20}(?:快速发展|备受关注)"
+    r"|in\s+today'?s\s+(?:rapidly|fast-paced|modern|digital)|in\s+recent\s+years,?\s+.{3,35}(?:has\s+emerged|gained\s+traction))",
+    re.IGNORECASE,
+)
+CLOSING_FORMULA_RE = re.compile(
+    r"(?:展望未来|让我们|携手|共同迎接|未来已来|拭目以待|总而言之|综上所述|点赞收藏|评论区告诉我"
+    r"|moving\s+forward|looking\s+ahead|only\s+time\s+will\s+tell|in\s+conclusion"
+    r"|by\s+embracing\s+.{2,30}unlock|curious\s+to\s+hear\s+how\s+others)",
+    re.IGNORECASE,
+)
+FALSE_BALANCE_RE = re.compile(
+    r"(?:是一把双刃剑|辩证看待|在.{2,15}与.{2,15}之间(?:寻找|取得)平衡|既有机遇也有挑战"
+    r"|double-edged\s+sword|strike\s+a\s+balance\s+between|both\s+opportunities\s+and\s+challenges)",
+    re.IGNORECASE,
+)
+
+# L4 Two-way Grounding: Concrete anchors vs. Empty abstract fluff
+ANCHOR_NUMBER_RE = re.compile(
+    r"\b\d+(?:\.\d+)?%?(?:\s*(?:ms|s|秒|分钟|小时|天|周|月|年|KB|MB|GB|TB|QPS|TPS|元|美元|万|亿|行|条|次|倍|px))?\b"
+)
+ANCHOR_VERSION_OR_TECH_RE = re.compile(
+    r"(?:\bv\d+\.\d+(?:\.\d+)?\b|[A-Z][A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)+|\b(?:HTTP|SQL|SELECT|Redis|Kafka|CUDA|API|P99|P95|OOM|CPU|GPU|F1|BLEU|BERT|Transformer)\b)"
+)
+ANCHOR_QUOTE_OR_TIME_RE = re.compile(
+    r"(?:「[^」]{2,25}」|“[^”]{2,25}”|\"[^\"]{2,30}\"|昨天|上周|周[一二三四五六日天]|\d{4}[-/年]\d{1,2}|去年|凌晨|昨晚|前天|那天|半夜|夏天|冬天)"
+)
+ANCHOR_SENSORY_OR_CONCRETE_RE = re.compile(
+    r"(?:拧断|生锈|报错|卡死|排队|下雨|淋雨|地铁|地下室|咖啡|桌角|键盘|屏幕|发烫|掉电|噪音|售后|退货|白名单|工单|对账单|螺丝|书架"
+    r"|cracked|stalled|crashed|pager|logged|rebalance|refund|invoice|coffee|rain|subway|desk|keyboard|battery|noise|ticket)",
+    re.IGNORECASE,
+)
+ANCHOR_FIRST_PERSON_RE = re.compile(
+    r"(?:我(?:们)?|自己|当时|踩过|排查|发现|删掉|砍掉|搞砸|\bI\b|\bwe\b|\bmy\b|\bour\b)",
+    re.IGNORECASE,
+)
+ANCHOR_ACADEMIC_CONDITION_RE = re.compile(
+    r"(?:消融实验|基线|对照组|数据集|样本量|置信区间|标准差|误差|过拟合|收敛|显存|吞吐|延迟|局限性"
+    r"|ablation|baseline|dataset|sample|confidence\s+interval|p\s*[<≤=]\s*0\.\d+|std|limitation|latency|epoch)",
+    re.IGNORECASE,
+)
+
+ZH_EMPTY_FLUFF_WORDS = [
+    "格局", "生态", "维度", "体系", "层面", "路径", "态势", "潜能",
+    "合力", "效能", "协同", "抓手", "闭环", "机制", "赋能", "重构",
+    "升级", "趋势", "优化", "价值", "门槛", "效率", "体验", "变革",
+]
+EN_EMPTY_FLUFF_RE = re.compile(
+    r"\b(?:ecosystem|synergy|framework|paradigm|potential|transformation|optimization|innovation|solution|strategy|efficiency|visibility|resilience|scalability)\b",
+    re.IGNORECASE,
+)
+
+# Over-humanization / Clickbait / Greasy slang guards
+ZH_GREASY_MARKERS: list[tuple[str, float]] = [
+    ("家人们", 2.4),
+    ("谁懂啊", 2.4),
+    ("绝绝子", 2.5),
+    ("yyds", 2.0),
+    ("懂的都懂", 2.0),
+    ("直接原地", 2.0),
+    ("天花板", 1.8),
+    ("智商税", 1.8),
+    ("彻底被治愈", 2.2),
+    ("99%的人", 2.2),
+    ("千万别再", 1.8),
+    ("建议收藏", 2.0),
+    ("点赞收藏", 2.0),
+    ("干货满满", 2.0),
+    ("闭眼冲", 2.2),
+    ("直接封神", 2.2),
+    ("直接给整不会了", 2.2),
+    ("说白了就是", 1.2),
+    ("讲真", 1.3),
+]
+EN_GREASY_MARKERS: list[tuple[str, float]] = [
+    (r"\bfolks\b", 1.5),
+    (r"\blet'?s be real\b", 1.7),
+    (r"\bspoiler alert\b", 1.8),
+    (r"\bmind[- ]blown\b", 2.0),
+    (r"\btrust me on this\b", 1.8),
+    (r"\bgame over\b", 1.6),
+]
+
+
+@dataclass
+class SentenceFinding:
+    line: int
+    text: str
+    score: float
+    issues: list[str]
+    suggestion: str
+
+
+def _score_lexical(sentences: list[SentenceItem], total_tokens: int) -> tuple[float, dict[int, list[str]]]:
+    per_sent: dict[int, list[str]] = {}
+    weighted_hits = 0.0
+    high_hits = 0
+
+    for idx, s in enumerate(sentences):
+        hits: list[str] = []
+        txt = s.text
+        for word, w in ZH_HIGH_CLICHES:
+            cnt = txt.count(word)
+            if cnt:
+                weighted_hits += w * cnt
+                high_hits += cnt
+                hits.append(f"套话词「{word}」")
+        for word, w in ZH_MID_CLICHES:
+            cnt = txt.count(word)
+            if cnt:
+                weighted_hits += w * cnt
+                hits.append(f"高频填充词「{word}」")
+        for pat, w in EN_HIGH_CLICHES:
+            matches = re.findall(pat, txt, re.IGNORECASE)
+            if matches:
+                weighted_hits += w * len(matches)
+                high_hits += len(matches)
+                hits.append(f"AI cliché '{matches[0]}'")
+        for pat, w in EN_MID_CLICHES:
+            matches = re.findall(pat, txt, re.IGNORECASE)
+            if matches:
+                weighted_hits += w * len(matches)
+                hits.append(f"AI filler '{matches[0]}'")
+
+        if ZH_DE_CHAIN_RE.search(txt):
+            weighted_hits += 1.2
+            hits.append("翻译腔长定语链(“的”字连环)")
+        if len(ZH_BEI_PASSIVE_RE.findall(txt)) >= 2:
+            weighted_hits += 1.2
+            hits.append("生硬被字句堆砌")
+
+        for label, pat, w in ZH_META_SIGNPOST_PATTERNS:
+            if pat.search(txt):
+                weighted_hits += w
+                high_hits += 1
+                hits.append(f"元叙事垫话({label})")
+        for label, pat, w in ZH_OPED_CLICHE_PATTERNS:
+            if pat.search(txt):
+                weighted_hits += w
+                high_hits += 1
+                hits.append(f"二阶专栏警句({label})")
+        for label, pat, w in ZH_REGISTER_CLASH_PATTERNS:
+            if pat.search(txt):
+                weighted_hits += w
+                hits.append(f"语域割裂({label})")
+
+        if hits:
+            per_sent[idx] = hits
+
+    # Normalize density moderately for long essays (2000+ tokens) while keeping short-text sensitivity
+    effective_scale = total_tokens / 100.0 if total_tokens <= 1200 else 12.0 + (total_tokens - 1200) / 220.0
+    denom = max(effective_scale, 1.0)
+    density = weighted_hits / denom
+    raw_penalty = min(40.0, high_hits * 7.5)
+    score = min(100.0, round(density * 14.0 + raw_penalty * 0.55, 1))
+    return score, per_sent
+
+
+def _score_syntax(sentences: list[SentenceItem], total_tokens: int) -> tuple[float, dict[int, list[str]]]:
+    per_sent: dict[int, list[str]] = {}
+    template_matches: dict[str, list[tuple[int, float]]] = {}
+    em_dash_sents = 0
+
+    for idx, s in enumerate(sentences):
+        for label, pat, w, _ in SYNTAX_TEMPLATES:
+            if pat.search(s.text):
+                template_matches.setdefault(label, []).append((idx, w))
+        if ZH_COMMUNIQUE_ENUM_RE.search(s.text):
+            weighted_hits_extra = 2.6
+            per_sent.setdefault(idx, []).append("通稿式全量平铺枚举")
+            template_matches.setdefault("__communique__", []).append((idx, weighted_hits_extra))
+        elif s.text.count("，") + s.text.count("、") >= 5 and re.search(r"(?:对|吊销|处以|处罚|责令|严禁|查验)", s.text):
+            per_sent.setdefault(idx, []).append("长串并列枚举句")
+            template_matches.setdefault("__communique__", []).append((idx, 1.9))
+        if "——" in s.text or "—" in s.text:
+            em_dash_sents += 1
+
+    weighted_hits = 0.0
+    hit_count = 0
+    threshold_map = {label: min_hits for label, _, _, min_hits in SYNTAX_TEMPLATES}
+    threshold_map["__communique__"] = 1
+
+    for label, occs in template_matches.items():
+        if label == "__communique__":
+            for _, w in occs:
+                weighted_hits += w
+                hit_count += 1
+            continue
+        min_hits = threshold_map[label]
+        # Tolerate 1 neutral occurrence per ~400 tokens; penalize if repeated or strict
+        allowed = 0 if min_hits <= 1 else max(1, total_tokens // 400)
+        if len(occs) > allowed:
+            for idx, w in occs:
+                weighted_hits += w
+                hit_count += 1
+                per_sent.setdefault(idx, []).append(f"模板句式({label})")
+
+    # Rhetorical-question transition crutch (e.g. >=3 questions across essay prose)
+    q_indices = [idx for idx, s in enumerate(sentences) if s.text.endswith(("？", "?"))]
+    if len(sentences) >= 12 and len(q_indices) >= 3:
+        weighted_hits += (len(q_indices) - 1) * 1.4
+        hit_count += len(q_indices) - 1
+        for idx in q_indices[:3]:
+            per_sent.setdefault(idx, []).append("设问自答换段拐杖")
+
+    if len(sentences) >= 4 and em_dash_sents / len(sentences) > 0.35:
+        weighted_hits += 1.5
+
+    effective_scale = total_tokens / 120.0 if total_tokens <= 1200 else 10.0 + (total_tokens - 1200) / 220.0
+    denom = max(effective_scale, 1.0)
+    score = min(100.0, round((weighted_hits / denom) * 18.0 + min(34.0, hit_count * 7.5) * 0.45, 1))
+    return score, per_sent
+
+
+def _score_rhythm(sentences: list[SentenceItem], paragraphs: list[Any], preset: str) -> tuple[float, float, dict[str, Any]]:
+    lengths = [s.tokens for s in sentences]
+    avg_len, std_len, cv = mean_std_cv(lengths)
+
+    if len(lengths) < 4:
+        return 12.0, round(cv, 3), {
+            "avg_sentence_tokens": round(avg_len, 1),
+            "std_sentence_tokens": round(std_len, 1),
+            "cv": round(cv, 3),
+            "max_uniform_run": len(lengths),
+            "paragraph_cv": 0.0,
+        }
+
+    target_cv = 0.34 if preset == "academic" else (0.38 if preset == "workplace" else 0.44)
+    if cv >= target_cv:
+        cv_risk = max(0.0, 10.0 - (cv - target_cv) * 40.0)
+    else:
+        gap = target_cv - cv
+        cv_risk = min(75.0, 10.0 + (gap / target_cv) * 68.0)
+
+    uniform_run = 1
+    max_uniform_run = 1
+    for i in range(1, len(lengths)):
+        prev = max(lengths[i - 1], 1)
+        if abs(lengths[i] - prev) <= max(3.0, prev * 0.25):
+            uniform_run += 1
+            max_uniform_run = max(max_uniform_run, uniform_run)
+        else:
+            uniform_run = 1
+
+    run_penalty = max(0.0, (max_uniform_run - 3) * 8.0)
+
+    para_lengths = [p.tokens for p in paragraphs if not p.is_bullet]
+    _, _, para_cv = mean_std_cv(para_lengths)
+    para_penalty = 0.0
+    if len(para_lengths) >= 5 and para_cv < 0.28:
+        para_penalty = 22.0 if para_cv < 0.22 else 14.0
+
+    # Long run-on sentence & intra-sentence clause uniformity checks (catches Gen-2 op-ed cadence)
+    lang_is_en = bool(sentences and sum(s.en_count for s in sentences) > sum(s.cjk_count for s in sentences))
+    long_sent_threshold = 28.0 if lang_is_en else 36.0
+    runon_penalty = 0.0
+    if preset != "academic" and len(lengths) >= 8 and avg_len > long_sent_threshold:
+        runon_penalty = min(26.0, (avg_len - long_sent_threshold) * 2.2)
+
+    long_sent_ratio = sum(1 for x in lengths if x >= 55) / max(len(lengths), 1)
+    if preset != "academic" and len(lengths) >= 8 and long_sent_ratio >= 0.22:
+        runon_penalty += min(16.0, long_sent_ratio * 48.0)
+
+    clause_lengths = extract_clause_lengths(sentences)
+    _, _, clause_cv = mean_std_cv(clause_lengths)
+    clause_penalty = 0.0
+    if preset != "academic" and len(lengths) >= 10 and avg_len > 30.0 and clause_cv < 0.44:
+        clause_penalty = min(16.0, (0.44 - clause_cv) * 85.0)
+
+    score = min(100.0, round(cv_risk + run_penalty + para_penalty + runon_penalty + clause_penalty, 1))
+    meta = {
+        "avg_sentence_tokens": round(avg_len, 1),
+        "std_sentence_tokens": round(std_len, 1),
+        "cv": round(cv, 3),
+        "clause_cv": round(clause_cv, 3),
+        "max_uniform_run": max_uniform_run,
+        "paragraph_cv": round(para_cv, 3),
+    }
+    return score, round(cv, 3), meta
+
+
+def _score_structure(
+    raw_text: str, paragraphs: list[Any], sentences: list[SentenceItem], total_tokens: int
+) -> tuple[float, list[str]]:
+    if not paragraphs:
+        return 0.0, []
+
+    flags: list[str] = []
+    score = 0.0
+
+    bullet_tokens = sum(p.tokens for p in paragraphs if p.is_bullet)
+    bold_lead_count = sum(1 for p in paragraphs if p.has_bold_lead)
+    bullet_ratio = bullet_tokens / max(total_tokens, 1)
+
+    if bold_lead_count >= 3:
+        score += min(42.0, bold_lead_count * 10.0)
+        flags.append(f"加粗小标题列表轰炸 ({bold_lead_count} 处)")
+    elif bullet_ratio > 0.55 and len(paragraphs) >= 4:
+        score += 24.0
+        flags.append(f"列表占比过高 ({int(bullet_ratio * 100)}%)")
+
+    prose = strip_fenced_code_blocks(raw_text)
+    bold_spans = len(re.findall(r"\*\*[^*\n]{2,35}\*\*", prose))
+    if total_tokens >= 100 and (bold_spans / (total_tokens / 100.0)) >= 3.0 and bold_lead_count < 3:
+        score += 14.0
+        flags.append(f"高频无节制加粗 ({bold_spans} 处)")
+
+    hr_count, _ = count_hr_and_emojis(raw_text)
+    if hr_count >= 3:
+        score += 14.0
+        flags.append(f"段间分割线滥用 ({hr_count} 条)")
+
+    if sentences:
+        head_text = " ".join(s.text for s in sentences[:2])
+        if OPENING_FORMULA_RE.search(head_text):
+            score += 24.0
+            flags.append("宏大背景套话开场")
+
+        tail_text = " ".join(s.text for s in sentences[-2:])
+        if CLOSING_FORMULA_RE.search(tail_text):
+            score += 24.0
+            flags.append("机械升华/总结套话收尾")
+
+    full_text = "\n".join(s.text for s in sentences)
+    fb_hits = len(FALSE_BALANCE_RE.findall(full_text))
+    if fb_hits:
+        score += min(24.0, fb_hits * 16.0)
+        flags.append("端水式强行平衡表达")
+
+    seq_starters = sum(
+        1
+        for p in paragraphs
+        if re.match(r"^(?:首先|其次|再次|最后|此外|另外|First(?:ly)?|Second(?:ly)?|Finally|Moreover|Furthermore)\b", p.text, re.I)
+    )
+    if seq_starters >= 3:
+        score += min(20.0, seq_starters * 6.0)
+        flags.append(f"序列过渡词开段过多 ({seq_starters} 段)")
+
+    # Gen-2 Structure: Paragraph-opener meta-transitions & Tofu-block uniformity & Persona cosplay
+    lead_meta_count = sum(1 for p in paragraphs if not p.is_bullet and PARA_LEAD_TRANSITION_RE.search(p.text))
+    non_bullet_paras = [p for p in paragraphs if not p.is_bullet]
+    if lead_meta_count >= 4 or (len(non_bullet_paras) >= 5 and lead_meta_count / len(non_bullet_paras) >= 0.4):
+        score += min(28.0, lead_meta_count * 6.0)
+        flags.append(f"段首承上启下八股化 ({lead_meta_count}/{len(non_bullet_paras)} 段)")
+
+    para_lengths = [p.tokens for p in non_bullet_paras if p.tokens >= 40]
+    _, _, para_cv = mean_std_cv(para_lengths)
+    if len(para_lengths) >= 5 and para_cv < 0.28:
+        score += 18.0
+        flags.append(f"段落字数高度均质/豆腐块结构 (para_CV={para_cv:.2f})")
+
+    clincher_count = sum(1 for p in non_bullet_paras if p.sentences and PARA_END_CLINCHER_RE.search(p.sentences[-1].text))
+    if clincher_count >= 3:
+        score += min(20.0, clincher_count * 5.0)
+        flags.append(f"段末连环警句定调 ({clincher_count} 段)")
+
+    persona_hits = PERSONA_COSPLAY_RE.findall(full_text)
+    if len(persona_hits) >= 2:
+        score += min(22.0, len(persona_hits) * 7.0)
+        flags.append(f"贴标式人设打卡 ({len(persona_hits)} 处)")
+
+    if sentences and CLOSING_FORMULA_RE.search(sentences[-1].text) is None:
+        tail = sentences[-1].text
+        if re.search(r"从来不是|只有.{2,24}才算真正", tail):
+            score += 18.0
+            flags.append("高阶专栏感悟式升华结尾")
+
+    return min(100.0, round(score, 1)), flags
+
+
+def _score_vagueness(sentences: list[SentenceItem], total_tokens: int, preset: str) -> tuple[float, dict[str, Any]]:
+    if total_tokens == 0:
+        return 0.0, {"anchor_density_per_100_tok": 0.0, "fluff_density_per_100_tok": 0.0}
+
+    full_text = "\n".join(s.text for s in sentences)
+    num_hits = len(ANCHOR_NUMBER_RE.findall(full_text))
+    tech_hits = len(ANCHOR_VERSION_OR_TECH_RE.findall(full_text))
+    quote_time_hits = len(ANCHOR_QUOTE_OR_TIME_RE.findall(full_text))
+    sensory_hits = len(ANCHOR_SENSORY_OR_CONCRETE_RE.findall(full_text))
+    fp_hits = len(ANCHOR_FIRST_PERSON_RE.findall(full_text))
+    acad_hits = len(ANCHOR_ACADEMIC_CONDITION_RE.findall(full_text))
+
+    # Empty abstract fluff words (two-way check prevents gaming with 1-2 fake numbers)
+    zh_fluff = sum(full_text.count(w) for w in ZH_EMPTY_FLUFF_WORDS)
+    en_fluff = len(EN_EMPTY_FLUFF_RE.findall(full_text))
+    fluff_hits = zh_fluff + en_fluff
+
+    if preset == "academic":
+        raw_anchors = num_hits * 1.1 + tech_hits * 1.0 + acad_hits * 1.3 + quote_time_hits * 0.6
+    elif preset in ("essay", "social"):
+        raw_anchors = (
+            num_hits * 0.65
+            + quote_time_hits * 1.3
+            + sensory_hits * 1.4
+            + min(fp_hits, 6) * 0.8
+            + tech_hits * 0.7
+        )
+    else:
+        raw_anchors = (
+            num_hits * 1.0
+            + tech_hits * 0.9
+            + quote_time_hits * 1.1
+            + sensory_hits * 1.0
+            + min(fp_hits, 6) * 0.7
+        )
+
+    per_100 = max(total_tokens / 100.0, 1.0)
+    anchor_density = raw_anchors / per_100
+    fluff_density = fluff_hits / per_100
+
+    # Base score from concrete anchor density
+    if anchor_density >= 2.0:
+        base_risk = 5.0
+    elif anchor_density >= 1.0:
+        base_risk = 20.0 - (anchor_density - 1.0) * 15.0
+    else:
+        base_risk = min(72.0, 20.0 + (1.0 - anchor_density) * 52.0)
+
+    # Academic papers naturally contain words like "机制/效率/优化" as neutral nouns; dampen fluff weight
+    fluff_mult = 5.0 if preset == "academic" else 13.0
+    fluff_threshold = 2.0 if preset == "academic" else 0.9
+    fluff_penalty = max(0.0, (fluff_density - fluff_threshold) * fluff_mult)
+
+    score = min(100.0, round(max(0.0, base_risk + fluff_penalty), 1))
+    return score, {
+        "anchor_density_per_100_tok": round(anchor_density, 2),
+        "fluff_density_per_100_tok": round(fluff_density, 2),
+        "numbers": num_hits,
+        "tech_or_proper": tech_hits,
+        "quotes_or_time": quote_time_hits,
+        "sensory_concrete": sensory_hits,
+        "first_person": fp_hits,
+    }
+
+
+def _score_over_humanization(
+    raw_text: str, sentences: list[SentenceItem], total_tokens: int, preset: str
+) -> tuple[float, list[str]]:
+    """Detect over-corrected / clickbait / greasy slang / emoji & exclamation spam."""
+    if total_tokens == 0:
+        return 0.0, []
+
+    full_text = "\n".join(s.text for s in sentences)
+    flags: list[str] = []
+    weighted = 0.0
+
+    for word, w in ZH_GREASY_MARKERS:
+        cnt = full_text.count(word)
+        if cnt:
+            weighted += w * cnt
+            flags.append(f"油腻/营销号词「{word}」x{cnt}")
+
+    for pat, w in EN_GREASY_MARKERS:
+        hits = re.findall(pat, full_text, re.I)
+        if hits:
+            weighted += w * len(hits)
+            flags.append(f"Over-casual '{hits[0]}' x{len(hits)}")
+
+    # Exclamation marks
+    exclaims = full_text.count("!") + full_text.count("！")
+    exclaim_per_1k = exclaims / max(total_tokens / 1000.0, 0.1)
+    if preset == "academic" and exclaims >= 1:
+        weighted += exclaims * 3.0
+        flags.append(f"学术文本严禁感叹号 ({exclaims} 处)")
+    elif exclaim_per_1k >= 12.0 and exclaims >= 3:
+        weighted += (exclaim_per_1k - 8.0) * 0.45
+        flags.append(f"感叹号过密 ({exclaims} 处)")
+
+    # Emoji spam
+    _, emojis = count_hr_and_emojis(raw_text)
+    if preset == "academic" and emojis >= 1:
+        weighted += emojis * 4.0
+        flags.append(f"学术文本含 Emoji ({emojis} 个)")
+    elif emojis >= 4:
+        weighted += emojis * 0.9
+        flags.append(f"Emoji 轰炸 ({emojis} 个)")
+
+    # Short-fragment spam (e.g. TikTok teleprompter style)
+    frag_run = 0
+    max_frag_run = 0
+    for s in sentences:
+        if s.tokens <= 6:
+            frag_run += 1
+            max_frag_run = max(max_frag_run, frag_run)
+        else:
+            frag_run = 0
+    if max_frag_run >= 5:
+        weighted += (max_frag_run - 4) * 1.8
+        flags.append(f"连续极短碎句口播体 ({max_frag_run} 句)")
+
+    denom = max(total_tokens / 150.0, 1.0)
+    score = min(100.0, round((weighted / denom) * 16.0, 1))
+    return score, flags
+
+
+def _verdict_label(ai_score: float, over_score: float, term_lock_ok: bool = True) -> str:
+    if not term_lock_ok:
+        return "FAIL (Term-Lock violation)"
+    if ai_score <= 25.0:
+        if over_score > 45.0:
+            return "FAIL (Over-humanized / Clickbait)"
+        if over_score > 25.0:
+            return "WARN (Over-humanized / Try-hard)"
+        return "PASS (Human-like)"
+    if ai_score <= 45.0:
+        return "WARN (Mild AI trace)"
+    return "FAIL (Heavy AI trace)"
+
+
+def _suggest_fix(issues: list[str]) -> str:
+    joined = " ".join(issues)
+    tips: list[str] = []
+    if "元叙事垫话" in joined or "贴标" in joined:
+        tips.append("砍掉段首预告或自报家门，直接切入实质观点")
+    if "二阶专栏警句" in joined:
+        tips.append("删掉替读者感慨的警句点题，事实讲清即停")
+    if "语域割裂" in joined:
+        tips.append("统一为克制书面语，删除突兀口语或反问")
+    if "通稿式" in joined or "并列枚举" in joined:
+        tips.append("只留服务论点的核心事实，删去全量罗列")
+    if "设问自答" in joined:
+        tips.append("把自问自答改写为直接陈述推进")
+    if "套话词" in joined or "cliché" in joined or "filler" in joined or "填充词" in joined:
+        tips.append("删去空洞过渡/黑话，改用具体动作或数据")
+    if "翻译腔" in joined or "被字句" in joined:
+        tips.append("拆开长定语链，改成顺畅主动短句")
+    if "模板句式" in joined:
+        tips.append("拆掉固定对偶/排比骨架，直接下判断")
+    if not tips:
+        tips.append("精简修辞并调整句子长短节奏")
+    return "；".join(tips)
+
+
+def check_term_lock(raw_text: str, lock_terms: list[str]) -> dict[str, Any]:
+    """Verify every locked domain/academic term is preserved verbatim."""
+    if not lock_terms:
+        return {"enabled": False, "passed": True, "locked_terms": [], "missing_terms": []}
+    missing = [t for t in lock_terms if t not in raw_text]
+    return {
+        "enabled": True,
+        "passed": len(missing) == 0,
+        "locked_terms": lock_terms,
+        "missing_terms": missing,
+    }
+
+
+def analyze_text(
+    text: str,
+    lang: str = "auto",
+    preset: str = "general",
+    top_n: int | None = 5,
+    lock_terms: list[str] | None = None,
+) -> dict[str, Any]:
+    resolved_lang = detect_language(text, lang)
+    paragraphs, sentences, _ = extract_prose_structure(text)
+    total_tokens = sum(s.tokens for s in sentences)
+    term_lock = check_term_lock(text, lock_terms or [])
+
+    if total_tokens == 0:
+        return {
+            "language": resolved_lang,
+            "preset": preset,
+            "total_tokens": 0,
+            "sentence_count": 0,
+            "paragraph_count": 0,
+            "ai_risk_score": 0.0,
+            "over_humanization_score": 0.0,
+            "verdict": "PASS (Empty/No prose)" if term_lock["passed"] else "FAIL (Term-Lock violation)",
+            "dimensions": {k: 0.0 for k in WEIGHTS},
+            "rhythm": {
+                "avg_sentence_tokens": 0.0,
+                "std_sentence_tokens": 0.0,
+                "cv": 0.0,
+                "max_uniform_run": 0,
+                "paragraph_cv": 0.0,
+            },
+            "grounding": {"anchor_density_per_100_tok": 0.0, "fluff_density_per_100_tok": 0.0},
+            "structure_flags": [],
+            "over_humanization_flags": [],
+            "term_lock": term_lock,
+            "top_findings": [],
+            "sentence_issues": {},
+        }
+
+    lex_score, lex_hits = _score_lexical(sentences, total_tokens)
+    syn_score, syn_hits = _score_syntax(sentences, total_tokens)
+    rhy_score, _, rhy_meta = _score_rhythm(sentences, paragraphs, preset)
+    str_score, str_flags = _score_structure(text, paragraphs, sentences, total_tokens)
+    vag_score, vag_meta = _score_vagueness(sentences, total_tokens, preset)
+    over_score, over_flags = _score_over_humanization(text, sentences, total_tokens, preset)
+
+    dims = {
+        "lexical_cliche": lex_score,
+        "syntax_template": syn_score,
+        "rhythm_uniformity": rhy_score,
+        "structural_formula": str_score,
+        "abstract_vagueness": vag_score,
+    }
+    total_score = round(sum(dims[k] * WEIGHTS[k] for k in WEIGHTS), 1)
+
+    sentence_issues: dict[int, list[str]] = {}
+    findings: list[SentenceFinding] = []
+    for idx, s in enumerate(sentences):
+        issues = lex_hits.get(idx, []) + syn_hits.get(idx, [])
+        if not issues:
+            continue
+        sentence_issues[idx] = issues
+        sent_score = round(
+            len(issues) * 15.0
+            + (
+                10.0
+                if any(
+                    k in i
+                    for i in issues
+                    for k in ("套话词", "模板", "cliché", "通稿", "专栏警句", "元叙事")
+                )
+                else 0.0
+            ),
+            1,
+        )
+        findings.append(
+            SentenceFinding(
+                line=s.line_no,
+                text=s.text[:140] + ("…" if len(s.text) > 140 else ""),
+                score=sent_score,
+                issues=issues,
+                suggestion=_suggest_fix(issues),
+            )
+        )
+    findings.sort(key=lambda f: f.score, reverse=True)
+    selected_findings = findings if (top_n is None or top_n <= 0) else findings[:top_n]
+
+    return {
+        "language": resolved_lang,
+        "preset": preset,
+        "total_tokens": total_tokens,
+        "sentence_count": len(sentences),
+        "paragraph_count": len(paragraphs),
+        "ai_risk_score": total_score,
+        "over_humanization_score": over_score,
+        "verdict": _verdict_label(total_score, over_score, term_lock["passed"]),
+        "dimensions": dims,
+        "rhythm": rhy_meta,
+        "grounding": vag_meta,
+        "structure_flags": str_flags,
+        "over_humanization_flags": over_flags,
+        "term_lock": term_lock,
+        "top_findings": [asdict(f) for f in selected_findings],
+        "sentence_issues": sentence_issues,
+    }
+
+
+def compute_fact_lock(before_text: str, after_text: str) -> dict[str, Any]:
+    """Compare hard fact anchors (numbers, versions, dates, inline code) between Before and After."""
+    bf = extract_fact_tokens(before_text)
+    af = extract_fact_tokens(after_text)
+
+    # Allow cross-matching when full year-month-day in one text covers month-day in the other (e.g. "2025年12月1日" vs "12月1日")
+    missing_dates = sorted(
+        d for d in (bf["dates"] - af["dates"])
+        if not any(ad.endswith(d) or d.endswith(ad) for ad in af["dates"])
+    )
+
+    missing = {
+        "numbers": sorted(bf["numbers"] - af["numbers"]),
+        "versions": sorted(bf["versions"] - af["versions"]),
+        "dates": missing_dates,
+        "inline_code": sorted(bf["inline_code"] - af["inline_code"]),
+    }
+    added = {
+        "numbers": sorted(af["numbers"] - bf["numbers"]),
+        "versions": sorted(af["versions"] - bf["versions"]),
+    }
+    has_missing = any(missing.values())
+    has_added = any(added.values())
+    return {
+        "passed": not has_missing,
+        "has_added_numbers": has_added,
+        "missing": missing,
+        "added": added,
+    }
+
+
+def compare_reports(
+    before: dict[str, Any],
+    after: dict[str, Any],
+    before_text: str = "",
+    after_text: str = "",
+) -> dict[str, Any]:
+    delta_total = round(after["ai_risk_score"] - before["ai_risk_score"], 1)
+    dim_deltas = {k: round(after["dimensions"][k] - before["dimensions"][k], 1) for k in WEIGHTS}
+    b_tok = max(before["total_tokens"], 1)
+    len_delta_pct = round(((after["total_tokens"] - before["total_tokens"]) / b_tok) * 100.0, 1)
+    fact_lock = compute_fact_lock(before_text, after_text) if (before_text or after_text) else None
+
+    return {
+        "before_score": before["ai_risk_score"],
+        "after_score": after["ai_risk_score"],
+        "delta_score": delta_total,
+        "before_over_humanization": before["over_humanization_score"],
+        "after_over_humanization": after["over_humanization_score"],
+        "before_verdict": before["verdict"],
+        "after_verdict": after["verdict"],
+        "cv_before": before["rhythm"]["cv"],
+        "cv_after": after["rhythm"]["cv"],
+        "length_delta_pct": len_delta_pct,
+        "dimension_deltas": dim_deltas,
+        "fact_lock": fact_lock,
+        "term_lock": after.get("term_lock"),
+        "before": before,
+        "after": after,
+    }
+
+
+def _format_single_report(rep: dict[str, Any]) -> str:
+    lines = [
+        f"=== Human-Voice Audit ({rep['language'].upper()} | preset={rep['preset']}) ===",
+        f"AI Risk Score       : {rep['ai_risk_score']} / 100  ->  {rep['verdict']}",
+        f"Over-Humanization   : {rep['over_humanization_score']} / 100  (<=25 natural, >25 try-hard/greasy)",
+        f"Size & Rhythm       : {rep['total_tokens']} tokens | {rep['sentence_count']} sentences | avg={rep['rhythm']['avg_sentence_tokens']} | CV={rep['rhythm']['cv']}",
+        "",
+        "Dimensions (0=human, 100=heavy AI):",
+        f"  - lexical_cliche     (28%): {rep['dimensions']['lexical_cliche']}",
+        f"  - syntax_template    (22%): {rep['dimensions']['syntax_template']}",
+        f"  - rhythm_uniformity  (20%): {rep['dimensions']['rhythm_uniformity']}",
+        f"  - structural_formula (16%): {rep['dimensions']['structural_formula']}",
+        f"  - abstract_vagueness (14%): {rep['dimensions']['abstract_vagueness']}",
+    ]
+    if rep["structure_flags"]:
+        lines.append("")
+        lines.append("Structure Flags:")
+        for fl in rep["structure_flags"]:
+            lines.append(f"  * {fl}")
+    if rep["over_humanization_flags"]:
+        lines.append("")
+        lines.append("Over-Humanization Flags:")
+        for fl in rep["over_humanization_flags"]:
+            lines.append(f"  ! {fl}")
+    if rep["term_lock"]["enabled"]:
+        tl = rep["term_lock"]
+        status = "PASS" if tl["passed"] else f"FAIL (missing: {', '.join(tl['missing_terms'])})"
+        lines.append("")
+        lines.append(f"Term-Lock           : {status}")
+    if rep["top_findings"]:
+        lines.append("")
+        lines.append(f"Top {len(rep['top_findings'])} Hotspots:")
+        for f in rep["top_findings"]:
+            lines.append(f"  [L{f['line']}] {', '.join(f['issues'])}")
+            lines.append(f"      Text: {f['text']}")
+            lines.append(f"      Fix : {f['suggestion']}")
+    return "\n".join(lines)
+
+
+def _format_compare_report(cmp_res: dict[str, Any]) -> str:
+    b = cmp_res["before"]
+    a = cmp_res["after"]
+    lines = [
+        f"=== Human-Voice Before/After Comparison (preset={a['preset']}) ===",
+        f"AI Risk Score     : {b['ai_risk_score']} [{b['verdict']}]  ->  {a['ai_risk_score']} [{a['verdict']}]  (delta: {cmp_res['delta_score']:+.1f})",
+        f"Over-Humanization : {b['over_humanization_score']}  ->  {a['over_humanization_score']}",
+        f"Sentence CV       : {b['rhythm']['cv']}  ->  {a['rhythm']['cv']}  (tokens: {b['total_tokens']} -> {a['total_tokens']}, {cmp_res['length_delta_pct']:+.1f}%)",
+        "",
+        "Dimension Breakdown (Before -> After):",
+    ]
+    for k in WEIGHTS:
+        d = cmp_res["dimension_deltas"][k]
+        lines.append(f"  - {k:<20}: {b['dimensions'][k]:>5.1f} -> {a['dimensions'][k]:>5.1f}  ({d:+.1f})")
+
+    if cmp_res.get("fact_lock"):
+        fl = cmp_res["fact_lock"]
+        lines.append("")
+        if fl["passed"] and not fl["has_added_numbers"]:
+            lines.append("Fact-Lock Guard   : PASS (all numbers/versions/dates/inline-code preserved)")
+        else:
+            lines.append("Fact-Lock Guard   : CHECK REQUIRED")
+            for cat, vals in fl["missing"].items():
+                if vals:
+                    lines.append(f"  - Missing {cat}: {', '.join(vals)}")
+            for cat, vals in fl["added"].items():
+                if vals:
+                    lines.append(f"  + Added {cat}  : {', '.join(vals)} (verify no hallucination)")
+
+    if cmp_res.get("term_lock") and cmp_res["term_lock"]["enabled"]:
+        tl = cmp_res["term_lock"]
+        status = "PASS" if tl["passed"] else f"FAIL (missing: {', '.join(tl['missing_terms'])})"
+        lines.append(f"Term-Lock Guard   : {status}")
+
+    if a["top_findings"]:
+        lines.append("")
+        lines.append("Remaining Hotspots in After:")
+        for f in a["top_findings"]:
+            lines.append(f"  [L{f['line']}] {', '.join(f['issues'])} | {f['text']}")
+    else:
+        lines.append("")
+        lines.append("Remaining Hotspots in After: None (0 cliché/template hits)")
+    return "\n".join(lines)
+
+
+def _read_input(path_str: str) -> str:
+    p = Path(path_str)
+    if not p.is_file():
+        raise FileNotFoundError(f"File not found: {path_str}")
+    return p.read_text(encoding="utf-8", errors="replace")
+
+
+def _parse_lock_terms(raw: str | None) -> list[str]:
+    if not raw:
+        return []
+    return [t.strip() for t in re.split(r"[,，;；]", raw) if t.strip()]
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="Quantified AI-writing diagnostic, over-humanization guard & Fact-Lock.")
+    parser.add_argument("input", nargs="?", help="Path to Markdown/text file to audit.")
+    parser.add_argument("--text", help="Raw text string to audit directly.")
+    parser.add_argument("--compare", nargs=2, metavar=("BEFORE", "AFTER"), help="Compare two files (before vs after).")
+    parser.add_argument("--lang", choices=["auto", "zh", "en"], default="auto", help="Language mode (default: auto).")
+    parser.add_argument(
+        "--preset",
+        choices=["general", "tech", "essay", "workplace", "academic", "social"],
+        default="general",
+        help="Writing preset context (default: general).",
+    )
+    parser.add_argument("--lock-terms", help="Comma-separated domain/academic terms that must be preserved verbatim.")
+    parser.add_argument("--top", type=int, default=5, help="Max hotspot sentences to show (default: 5).")
+    parser.add_argument("--json", action="store_true", help="Output structured JSON.")
+    args = parser.parse_args(argv)
+
+    lock_terms = _parse_lock_terms(args.lock_terms)
+
+    if args.compare:
+        before_text = _read_input(args.compare[0])
+        after_text = _read_input(args.compare[1])
+        res = compare_reports(
+            analyze_text(before_text, lang=args.lang, preset=args.preset, top_n=args.top, lock_terms=lock_terms),
+            analyze_text(after_text, lang=args.lang, preset=args.preset, top_n=args.top, lock_terms=lock_terms),
+            before_text=before_text,
+            after_text=after_text,
+        )
+        print(json.dumps(res, ensure_ascii=False, indent=2) if args.json else _format_compare_report(res))
+        return 0
+
+    if args.text is not None:
+        raw_text = args.text
+    elif args.input:
+        raw_text = _read_input(args.input)
+    elif not sys.stdin.isatty():
+        raw_text = sys.stdin.read()
+    else:
+        parser.error("Provide an input file, --text, --compare BEFORE AFTER, or stdin.")
+        return 2
+
+    res = analyze_text(raw_text, lang=args.lang, preset=args.preset, top_n=args.top, lock_terms=lock_terms)
+    print(json.dumps(res, ensure_ascii=False, indent=2) if args.json else _format_single_report(res))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
