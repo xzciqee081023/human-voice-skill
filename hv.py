@@ -5,7 +5,10 @@ hv.py — Unified CLI & Web Workbench Launcher for human-voice-skill.
 Commands:
   python hv.py check <file_or_dir> [--preset essay] [--fail-above 25] [--report out.md]
   python hv.py compare <before> <after> [--preset essay] [--lock-terms "A,B"]
+  python hv.py fix <file> [--preset essay] [--api-base URL] [--model MODEL] [--in-place]
+  python hv.py card <file> [--after <after.md>] [--output card.svg]
   python hv.py voice <file1> [file2 ...] [--name "Author"] [--output voice-profile.md]
+  python hv.py mcp
   python hv.py serve [--port 8765] [--no-browser]
 """
 
@@ -25,6 +28,8 @@ if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
 from audit import _format_compare_report, _format_single_report  # noqa: E402
+from tools.auto_fixer import auto_fix_text  # noqa: E402
+from tools.card_svg import render_compare_card_svg, render_single_card_svg  # noqa: E402
 from tools.inspector_core import (  # noqa: E402
     compare_with_report,
     extract_voice_dna,
@@ -32,6 +37,7 @@ from tools.inspector_core import (  # noqa: E402
     normalize_lock_terms,
 )
 from tools.inspector_server import run_server  # noqa: E402
+from tools.mcp_server import run_stdio_server  # noqa: E402
 
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -155,6 +161,101 @@ def _cmd_serve(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_fix(args: argparse.Namespace) -> int:
+    src = Path(args.file)
+    if not src.is_file():
+        raise FileNotFoundError(f"File not found: {src}")
+    raw_text = src.read_text(encoding="utf-8", errors="replace")
+    res = auto_fix_text(
+        raw_text,
+        preset=args.preset,
+        lang=args.lang,
+        lock_terms=args.lock_terms,
+        target_score=args.target_score,
+        max_rounds=args.max_rounds,
+        api_base=args.api_base or "",
+        api_key=args.api_key or "",
+        model=args.model or "",
+    )
+
+    out_target: Path | None = None
+    if args.in_place:
+        out_target = src
+    elif args.output:
+        out_target = Path(args.output)
+
+    if out_target is not None:
+        out_target.parent.mkdir(parents=True, exist_ok=True)
+        out_target.write_text(res["final_text"].rstrip() + "\n", encoding="utf-8")
+
+    if args.json:
+        print(json.dumps(res, ensure_ascii=False, indent=2))
+    else:
+        status = "PASS" if res["passed"] else "WARN/BEST-EFFORT"
+        print(
+            f"=== Human-Voice Auto-Fix ({status}) | {res['initial_score']} -> {res['final_score']} "
+            f"| best_round={res['best_round']} ==="
+        )
+        for r in res["rounds"]:
+            print(
+                f"  Round {r['round']}: AI={r['ai_risk_score']:.1f}, Greasy={r['over_humanization_score']:.1f}, "
+                f"FactLock={'PASS' if r['fact_lock_passed'] else 'FAIL'}, "
+                f"TermLock={'PASS' if r['term_lock_passed'] else 'FAIL'}"
+                + (" [BEST]" if r["accepted_as_best"] else "")
+            )
+        if out_target is not None:
+            print(f"Saved rewritten prose to {out_target}")
+        else:
+            print("\n--- Rewritten Prose ---\n")
+            print(res["final_text"])
+
+    return 0 if res["passed"] else 1
+
+
+def _cmd_card(args: argparse.Namespace) -> int:
+    src = Path(args.file)
+    if not src.is_file():
+        raise FileNotFoundError(f"File not found: {src}")
+    before_text = src.read_text(encoding="utf-8", errors="replace")
+
+    if args.after:
+        after_path = Path(args.after)
+        if not after_path.is_file():
+            raise FileNotFoundError(f"After file not found: {after_path}")
+        after_text = after_path.read_text(encoding="utf-8", errors="replace")
+        cmp_res = compare_with_report(
+            before_text,
+            after_text,
+            preset=args.preset,
+            lang=args.lang,
+            lock_terms=args.lock_terms,
+        )
+        title = args.title or f"{src.stem} -> {after_path.stem}"
+        svg = render_compare_card_svg(cmp_res, title=title)
+    else:
+        insp = inspect_with_annotations(
+            before_text,
+            preset=args.preset,
+            lang=args.lang,
+            lock_terms=args.lock_terms,
+        )
+        title = args.title or src.name
+        svg = render_single_card_svg(insp["report"], title=title)
+
+    if args.output:
+        out_p = Path(args.output)
+        out_p.parent.mkdir(parents=True, exist_ok=True)
+        out_p.write_text(svg, encoding="utf-8")
+        print(f"Saved SVG scorecard to {out_p}")
+    else:
+        print(svg)
+    return 0
+
+
+def _cmd_mcp(_args: argparse.Namespace) -> int:
+    return run_stdio_server()
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Human-Voice unified CLI & local Web workbench.")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -187,6 +288,31 @@ def main(argv: list[str] | None = None) -> int:
     p_serve.add_argument("--port", type=int, default=8765)
     p_serve.add_argument("--no-browser", action="store_true")
 
+    p_fix = sub.add_parser("fix", help="Run test-driven Auto-Loop rewrite via an OpenAI-compatible LLM.")
+    p_fix.add_argument("file", help="Draft file (.md/.txt) to rewrite.")
+    p_fix.add_argument("--preset", choices=PRESET_CHOICES, default="general")
+    p_fix.add_argument("--lang", choices=["auto", "zh", "en"], default="auto")
+    p_fix.add_argument("--lock-terms", help="Comma-separated domain/academic terms to enforce.")
+    p_fix.add_argument("--target-score", type=float, default=25.0)
+    p_fix.add_argument("--max-rounds", type=int, default=3)
+    p_fix.add_argument("--api-base", help="OpenAI-compatible base URL (or HV_API_BASE env).")
+    p_fix.add_argument("--api-key", help="API key (or HV_API_KEY env; optional for Ollama).")
+    p_fix.add_argument("--model", help="Model name (or HV_MODEL env; default deepseek-chat).")
+    p_fix.add_argument("--output", help="Write rewritten text to this file.")
+    p_fix.add_argument("--in-place", action="store_true", help="Overwrite input file with rewritten text.")
+    p_fix.add_argument("--json", action="store_true")
+
+    p_card = sub.add_parser("card", help="Render a shareable SVG audit/comparison scorecard.")
+    p_card.add_argument("file", help="Input text file (or Before file when --after is set).")
+    p_card.add_argument("--after", help="Optional After file for Before -> After comparison card.")
+    p_card.add_argument("--preset", choices=PRESET_CHOICES, default="general")
+    p_card.add_argument("--lang", choices=["auto", "zh", "en"], default="auto")
+    p_card.add_argument("--lock-terms")
+    p_card.add_argument("--title", help="Custom card title.")
+    p_card.add_argument("--output", help="Output .svg path (prints to stdout if omitted).")
+
+    sub.add_parser("mcp", help="Run zero-dependency stdio MCP Server (JSON-RPC 2.0).")
+
     args = parser.parse_args(argv)
     if args.command == "check":
         return _cmd_check(args)
@@ -196,6 +322,12 @@ def main(argv: list[str] | None = None) -> int:
         return _cmd_voice(args)
     if args.command == "serve":
         return _cmd_serve(args)
+    if args.command == "fix":
+        return _cmd_fix(args)
+    if args.command == "card":
+        return _cmd_card(args)
+    if args.command == "mcp":
+        return _cmd_mcp(args)
     return 2
 
 

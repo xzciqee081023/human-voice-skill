@@ -10,7 +10,7 @@ description: >-
   scratch, turn spoken transcripts into prose, or extract a personal voice profile.
 ---
 
-# Human Voice — 量化去 AI 味与真实表达套件（v2.1）
+# Human Voice — 量化去 AI 味与真实表达套件（v3.0）
 
 通过「**量化体检 → 声音锚定 → 一手取材 → 5-Pass 分层重写 → Fact/Term-Lock & 防油腻双门禁**」工程闭环，不仅清除低级 AI 套话，也拦截第 2 代“专栏伪人味”（通稿枚举、元叙事报幕、语域割裂、人设打卡、替读者感慨）与“越改越油腻”。
 
@@ -50,6 +50,8 @@ python ./scripts/voice_extract.py sample1.md sample2.md --name "Author" --output
 # 3. 改写后回归对比（交付前必跑）
 python ./scripts/audit.py --compare <before.md> <after.md> --preset <preset> [--lock-terms "A,B"]
 ```
+
+> 若在仓库根目录工作，亦可使用统一 CLI 扩展入口：`hv.py fix`（Auto-Loop 闭环改写）、`hv.py card`（导出战报卡）与 `hv.py mcp`（stdio MCP Server）。
 
 ### 交付验收标准（Hard Gate）
 必须同时满足以下条件才可交付，未过线则针对剩余热点继续微调：

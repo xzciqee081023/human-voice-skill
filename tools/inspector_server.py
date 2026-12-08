@@ -25,6 +25,8 @@ MAX_BODY_BYTES = 2 * 1024 * 1024  # 2 MB
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
+from tools.auto_fixer import auto_fix_text  # noqa: E402
+from tools.card_svg import render_compare_card_svg, render_single_card_svg  # noqa: E402
 from tools.inspector_core import (  # noqa: E402
     compare_with_report,
     extract_voice_dna,
@@ -94,7 +96,7 @@ class InspectorHandler(BaseHTTPRequestHandler):
             return
 
         if path == "/api/health":
-            self._send_json(HTTPStatus.OK, {"ok": True, "version": "2.2.0"})
+            self._send_json(HTTPStatus.OK, {"ok": True, "version": "3.0.0"})
             return
 
         if path == "/api/benchmarks":
@@ -163,6 +165,74 @@ class InspectorHandler(BaseHTTPRequestHandler):
                 self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
                 return
             self._send_json(HTTPStatus.OK, res)
+            return
+
+        if path == "/api/autofix":
+            text = payload.get("text")
+            if not isinstance(text, str) or not text.strip():
+                self._send_json(HTTPStatus.BAD_REQUEST, {"error": "Field 'text' (non-empty string) is required."})
+                return
+            preset = str(payload.get("preset") or "general")
+            lang = str(payload.get("lang") or "auto")
+            lock_terms = payload.get("lock_terms")
+            api_base = str(payload.get("api_base") or "")
+            api_key = str(payload.get("api_key") or "")
+            model = str(payload.get("model") or "")
+            try:
+                target_score = float(payload.get("target_score", 25.0))
+                max_rounds = int(payload.get("max_rounds", 3))
+                temperature = float(payload.get("temperature", 0.4))
+            except (TypeError, ValueError):
+                self._send_json(HTTPStatus.BAD_REQUEST, {"error": "Invalid numeric parameter for autofix."})
+                return
+            try:
+                res = auto_fix_text(
+                    text,
+                    preset=preset,
+                    lang=lang,
+                    lock_terms=lock_terms,
+                    target_score=target_score,
+                    max_rounds=max_rounds,
+                    api_base=api_base,
+                    api_key=api_key,
+                    model=model,
+                    temperature=temperature,
+                )
+            except ValueError as exc:
+                self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
+                return
+            except RuntimeError as exc:
+                msg = str(exc)
+                if api_key:
+                    msg = msg.replace(api_key, "***")
+                self._send_json(HTTPStatus.BAD_GATEWAY, {"error": msg})
+                return
+            self._send_json(HTTPStatus.OK, res)
+            return
+
+        if path == "/api/card":
+            preset = str(payload.get("preset") or "general")
+            lang = str(payload.get("lang") or "auto")
+            lock_terms = payload.get("lock_terms")
+            before = payload.get("before")
+            after = payload.get("after")
+            text = payload.get("text")
+            if isinstance(before, str) and isinstance(after, str) and before.strip() and after.strip():
+                title = str(payload.get("title") or "Human-Voice Rewrite Scorecard")
+                cmp_res = compare_with_report(before, after, preset=preset, lang=lang, lock_terms=lock_terms)
+                svg = render_compare_card_svg(cmp_res, title=title)
+                self._send_json(HTTPStatus.OK, {"svg": svg})
+                return
+            if isinstance(text, str) and text.strip():
+                title = str(payload.get("title") or "Human-Voice Audit Report")
+                insp = inspect_with_annotations(text, preset=preset, lang=lang, lock_terms=lock_terms)
+                svg = render_single_card_svg(insp["report"], title=title)
+                self._send_json(HTTPStatus.OK, {"svg": svg})
+                return
+            self._send_json(
+                HTTPStatus.BAD_REQUEST,
+                {"error": "Provide 'text' or both 'before' and 'after' strings."},
+            )
             return
 
         self._send_json(HTTPStatus.NOT_FOUND, {"error": f"Not found: {path}"})

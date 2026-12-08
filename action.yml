@@ -1,0 +1,121 @@
+name: "Human-Voice Quality Gate"
+description: "Quantified AI-writing ESLint & Fact/Term-Lock gate for Markdown and prose files (zero-dependency Python)."
+author: "xzciqee081023"
+branding:
+  icon: "check-circle"
+  color: "green"
+
+inputs:
+  paths:
+    description: "Comma or newline separated files/directories (.md/.txt) to inspect."
+    required: false
+    default: "."
+  preset:
+    description: "Writing preset: general, tech, essay, workplace, academic, or social."
+    required: false
+    default: "general"
+  lang:
+    description: "Language override: auto, zh, or en."
+    required: false
+    default: "auto"
+  fail-above:
+    description: "Fail the workflow if AI Risk Score exceeds this threshold."
+    required: false
+    default: "25"
+  lock-terms:
+    description: "Comma-separated domain or academic terms to enforce verbatim."
+    required: false
+    default: ""
+  badge-json:
+    description: "Optional path to write a shields.io endpoint JSON file."
+    required: false
+    default: ""
+  comment-pr:
+    description: "Post or update an idempotent summary comment on Pull Requests (true/false)."
+    required: false
+    default: "false"
+  github-token:
+    description: "GitHub token used when comment-pr is true."
+    required: false
+    default: "${{ github.token }}"
+
+outputs:
+  passed:
+    description: "Whether all checked files passed the gate (true/false)."
+    value: ${{ steps.gate.outputs.passed }}
+  avg-score:
+    description: "Average AI Risk Score across checked files."
+    value: ${{ steps.gate.outputs.avg_score }}
+  max-score:
+    description: "Maximum AI Risk Score across checked files."
+    value: ${{ steps.gate.outputs.max_score }}
+  checked-files:
+    description: "Total number of files inspected."
+    value: ${{ steps.gate.outputs.checked_files }}
+
+runs:
+  using: "composite"
+  steps:
+    - name: Set up Python
+      uses: actions/setup-python@v5
+      with:
+        python-version: "3.12"
+
+    - name: Run Human-Voice Quality Gate
+      id: gate
+      shell: bash
+      env:
+        HV_PATHS: ${{ inputs.paths }}
+        HV_PRESET: ${{ inputs.preset }}
+        HV_LANG: ${{ inputs.lang }}
+        HV_FAIL_ABOVE: ${{ inputs.fail-above }}
+        HV_LOCK_TERMS: ${{ inputs.lock-terms }}
+        HV_BADGE_JSON: ${{ inputs.badge-json }}
+        HV_COMMENT_OUT: ${{ runner.temp }}/hv-pr-comment.md
+      run: |
+        python "${{ github.action_path }}/tools/ci_check.py"
+
+    - name: Upsert PR Comment (optional)
+      if: ${{ always() && inputs.comment-pr == 'true' && github.event_name == 'pull_request' }}
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.github-token }}
+        HV_COMMENT_FILE: ${{ runner.temp }}/hv-pr-comment.md
+        HV_REPO: ${{ github.repository }}
+        HV_PR_NUMBER: ${{ github.event.pull_request.number }}
+        HV_API_URL: ${{ github.api_url }}
+      run: |
+        python - << 'PY'
+        import json, os, urllib.request, urllib.error
+        token = os.environ.get("GH_TOKEN", "").strip()
+        repo = os.environ.get("HV_REPO", "")
+        pr = os.environ.get("HV_PR_NUMBER", "")
+        api = os.environ.get("HV_API_URL", "https://api.github.com").rstrip("/")
+        cfile = os.environ.get("HV_COMMENT_FILE", "")
+        if not token or not repo or not pr or not os.path.isfile(cfile):
+            print("Skipping PR comment: missing token or PR context.")
+            raise SystemExit(0)
+        body_md = open(cfile, encoding="utf-8").read()
+        marker = "<!-- human-voice-gate -->"
+        headers = {
+            "Authorization": f"Bearer {token}",
+            "Accept": "application/vnd.github+json",
+            "Content-Type": "application/json",
+            "User-Agent": "human-voice-action",
+        }
+        try:
+            list_url = f"{api}/repos/{repo}/issues/{pr}/comments?per_page=100"
+            req = urllib.request.Request(list_url, headers=headers, method="GET")
+            with urllib.request.urlopen(req, timeout=20) as resp:
+                comments = json.loads(resp.read().decode("utf-8"))
+            existing_id = next((c["id"] for c in comments if marker in (c.get("body") or "")), None)
+            payload = json.dumps({"body": body_md}).encode("utf-8")
+            if existing_id:
+                req2 = urllib.request.Request(f"{api}/repos/{repo}/issues/comments/{existing_id}", data=payload, headers=headers, method="PATCH")
+            else:
+                req2 = urllib.request.Request(f"{api}/repos/{repo}/issues/{pr}/comments", data=payload, headers=headers, method="POST")
+            with urllib.request.urlopen(req2, timeout=20):
+                print("Updated PR summary comment.")
+        except Exception as exc:
+            print(f"::warning::Failed to post PR comment: {exc}")
+        PY

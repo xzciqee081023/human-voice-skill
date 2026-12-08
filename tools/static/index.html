@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Human-Voice Inspector — 文本 AI 味量化诊断与修复工作台</title>
+  <!-- __HV_STATIC_BOOTSTRAP__ -->
   <style>
     :root {
       --bg: #f6f7f9;
@@ -49,8 +50,9 @@
     }
     .brand {
       display: flex;
-      align-items: baseline;
+      align-items: center;
       gap: 10px;
+      flex-wrap: wrap;
     }
     .brand h1 {
       margin: 0;
@@ -58,9 +60,23 @@
       font-weight: 700;
       letter-spacing: -0.2px;
     }
-    .brand span {
+    .brand span.sub {
       font-size: 12px;
       color: var(--muted);
+    }
+    .mode-pill {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 9px;
+      border-radius: 999px;
+      background: #eef2ff;
+      color: #3730a3;
+      border: 1px solid #c7d2fe;
+    }
+    .mode-pill.static {
+      background: #ecfdf5;
+      color: #065f46;
+      border-color: #a7f3d0;
     }
     .tabs {
       display: flex;
@@ -69,6 +85,7 @@
       padding: 4px;
       border-radius: 10px;
       border: 1px solid var(--border);
+      flex-wrap: wrap;
     }
     .tab-btn {
       border: none;
@@ -90,6 +107,29 @@
       max-width: 1420px;
       margin: 18px auto;
       padding: 0 20px 36px;
+    }
+    .engine-banner {
+      background: #eef4ff;
+      border: 1px solid #c7d7fe;
+      color: #1e3a8a;
+      border-radius: 10px;
+      padding: 10px 14px;
+      margin-bottom: 14px;
+      font-size: 13px;
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .engine-banner.ready {
+      background: #ecfdf5;
+      border-color: #a7f3d0;
+      color: #065f46;
+    }
+    .engine-banner.err {
+      background: #fef2f2;
+      border-color: #fecaca;
+      color: #991b1b;
     }
     .tab-panel { display: none; }
     .tab-panel.active { display: block; }
@@ -115,7 +155,7 @@
       font-weight: 600;
       white-space: nowrap;
     }
-    select, input[type="text"] {
+    select, input[type="text"], input[type="password"], input[type="number"] {
       border: 1px solid var(--border);
       border-radius: 8px;
       padding: 6px 10px;
@@ -136,13 +176,20 @@
       cursor: pointer;
       transition: all 0.15s;
     }
-    .btn:hover { background: #f0f3f9; }
+    .btn:hover:not(:disabled) { background: #f0f3f9; }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
     .btn-primary {
       background: var(--primary);
       border-color: var(--primary);
       color: #fff;
     }
-    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-primary:hover:not(:disabled) { background: var(--primary-hover); }
+    .btn-emerald {
+      background: #059669;
+      border-color: #059669;
+      color: #fff;
+    }
+    .btn-emerald:hover:not(:disabled) { background: #047857; }
     .grid-2 {
       display: grid;
       grid-template-columns: 1.15fr 0.85fr;
@@ -306,7 +353,7 @@
       border: 1px solid #fecdd3;
     }
     .hotspot-list {
-      max-height: 220px;
+      max-height: 200px;
       overflow-y: auto;
       border: 1px solid var(--border);
       border-radius: 10px;
@@ -350,23 +397,107 @@
       font-size: 12px;
       color: var(--muted);
     }
+    .autofix-panel {
+      margin-top: 16px;
+      border: 1px solid #c7d2fe;
+      background: #f8faff;
+      border-radius: 12px;
+      padding: 14px 16px;
+    }
+    .autofix-form {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 10px;
+      margin-top: 10px;
+    }
+    .autofix-field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-size: 12px;
+    }
+    .autofix-field label {
+      color: var(--muted);
+      font-weight: 600;
+    }
+    .diff-viewer {
+      margin-top: 12px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: #ffffff;
+      max-height: 300px;
+      overflow: auto;
+      font-family: var(--mono);
+      font-size: 12.5px;
+      line-height: 1.55;
+    }
+    .diff-line {
+      padding: 2px 10px;
+      white-space: pre-wrap;
+      word-break: break-word;
+      border-bottom: 1px solid #f3f4f6;
+    }
+    .diff-del { background: #fef2f2; color: #991b1b; }
+    .diff-ins { background: #ecfdf5; color: #065f46; }
+    .diff-eq { color: #4b5563; }
+    .svg-preview-box {
+      margin-top: 14px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: #0b1120;
+      padding: 12px;
+      overflow-x: auto;
+    }
+    .svg-preview-box svg {
+      max-width: 100%;
+      height: auto;
+      display: block;
+      margin: 0 auto;
+    }
+    .trajectory-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin: 10px 0;
+    }
+    .step-chip {
+      font-size: 12px;
+      font-family: var(--mono);
+      padding: 4px 10px;
+      border-radius: 8px;
+      background: #ffffff;
+      border: 1px solid var(--border);
+    }
+    .step-chip.best {
+      border-color: #10b981;
+      background: #ecfdf5;
+      color: #065f46;
+      font-weight: 700;
+    }
   </style>
 </head>
 <body>
   <header>
     <div class="brand">
       <h1>Human-Voice Inspector</h1>
-      <span>v2.2 · 零依赖量化诊断 &amp; 外科修改工作台</span>
+      <span class="sub">v3.0 · 量化去 AI 味、Auto-Loop 闭环改写 &amp; 战报卡工作台</span>
+      <span id="runtime-mode-pill" class="mode-pill">Local Python Server</span>
     </div>
     <nav class="tabs">
-      <button class="tab-btn active" data-tab="inspect">单稿检验 &amp; 高亮</button>
-      <button class="tab-btn" data-tab="compare">Before / After 对比</button>
-      <button class="tab-btn" data-tab="voice">个人文风 DNA</button>
+      <button class="tab-btn active" data-tab="inspect">1. 体检 &amp; Auto-Fix</button>
+      <button class="tab-btn" data-tab="compare">2. 对比 Diff &amp; 战报卡</button>
+      <button class="tab-btn" data-tab="voice">3. 个人文风 DNA</button>
+      <button class="tab-btn" data-tab="integrate">4. MCP &amp; GitHub Action</button>
     </nav>
   </header>
 
   <main>
-    <!-- TAB 1: INSPECT -->
+    <div id="engine-banner" class="engine-banner">
+      <span id="engine-banner-text">正在初始化浏览器本地 Python 引擎（Pyodide）...</span>
+      <span class="status-note">100% 本地运行 · 文本零上传</span>
+    </div>
+
+    <!-- TAB 1: INSPECT & AUTO-FIX -->
     <section id="tab-inspect" class="tab-panel active">
       <div class="toolbar">
         <div class="field">
@@ -419,7 +550,8 @@
         <div class="card">
           <div class="card-header">
             <h2 class="card-title">量化诊断仪表盘</h2>
-            <div style="display:flex;gap:6px;">
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <button id="gen-single-card-btn" class="btn" disabled>生成体检卡</button>
               <button id="export-md-btn" class="btn" disabled>导出报告 .md</button>
             </div>
           </div>
@@ -430,11 +562,11 @@
 
           <div class="kpi-grid">
             <div class="kpi">
-              <div class="kpi-label">AI 风险分 (<=25 合格)</div>
+              <div class="kpi-label">AI 风险分 (&lt;=25 合格)</div>
               <div id="kpi-ai" class="kpi-value">--</div>
             </div>
             <div class="kpi">
-              <div class="kpi-label">防油腻分 (<=25 自然)</div>
+              <div class="kpi-label">防油腻分 (&lt;=25 自然)</div>
               <div id="kpi-over" class="kpi-value">--</div>
             </div>
             <div class="kpi">
@@ -461,6 +593,76 @@
             <button id="copy-prompt-btn" class="btn btn-primary" disabled>复制指令</button>
           </div>
           <pre id="fix-prompt-preview" class="prompt-box">检验完成后，这里会自动生成基于真实病灶与锁定术语的外科修改 Prompt，可直接贴给任意大模型改写。</pre>
+
+          <div id="single-card-wrap" style="display:none;">
+            <div class="card-header" style="margin-top:12px;">
+              <h3 class="card-title">体检战报卡预览</h3>
+              <div style="display:flex;gap:6px;">
+                <button id="dl-single-svg-btn" class="btn">下载 SVG</button>
+                <button id="dl-single-png-btn" class="btn btn-emerald">下载 PNG</button>
+              </div>
+            </div>
+            <div id="single-card-preview" class="svg-preview-box"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- AUTO-LOOP PANEL -->
+      <div class="autofix-panel">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Auto-Loop 闭环自动改写（自带 Key / Ollama · 体检不达标自动打回重改）</h2>
+            <div class="status-note">配置仅保存在浏览器 localStorage；API 请求仅发往你填写的模型端点，保留 Best-of-N 最低风险版本。</div>
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button class="btn provider-preset" data-base="https://api.deepseek.com/v1" data-model="deepseek-chat">DeepSeek</button>
+            <button class="btn provider-preset" data-base="https://api.openai.com/v1" data-model="gpt-4o-mini">OpenAI</button>
+            <button class="btn provider-preset" data-base="http://127.0.0.1:11434/v1" data-model="qwen2.5:14b">Ollama 本地</button>
+            <button id="run-autofix-btn" class="btn btn-emerald">一键闭环改写 (Auto-Fix)</button>
+          </div>
+        </div>
+        <div class="autofix-form">
+          <div class="autofix-field">
+            <label for="af-api-base">API Base URL</label>
+            <input id="af-api-base" type="text" placeholder="https://api.deepseek.com/v1" />
+          </div>
+          <div class="autofix-field">
+            <label for="af-api-key">API Key（Ollama 可留空）</label>
+            <input id="af-api-key" type="password" placeholder="sk-..." />
+          </div>
+          <div class="autofix-field">
+            <label for="af-model">模型名称</label>
+            <input id="af-model" type="text" placeholder="deepseek-chat" />
+          </div>
+          <div class="autofix-field">
+            <label for="af-max-rounds">最大打回轮数 (1-5)</label>
+            <input id="af-max-rounds" type="number" min="1" max="5" value="3" />
+          </div>
+          <div class="autofix-field">
+            <label for="af-target-score">目标门槛 (&lt;=)</label>
+            <input id="af-target-score" type="number" min="5" max="45" value="25" />
+          </div>
+        </div>
+
+        <div id="af-result-box" style="display:none;margin-top:14px;">
+          <div class="card-header">
+            <div id="af-summary-line" style="font-weight:700;font-size:14px;"></div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <button id="af-copy-btn" class="btn btn-primary">复制成稿</button>
+              <button id="af-to-compare-btn" class="btn">送入 Compare 验收 &amp; 出战报卡</button>
+            </div>
+          </div>
+          <div id="af-trajectory" class="trajectory-row"></div>
+          <div class="grid-2" style="margin-top:10px;">
+            <div>
+              <div class="status-note" style="margin-bottom:4px;">改写后最终成稿（Best-of-N）</div>
+              <textarea id="af-output-text" style="min-height:260px;"></textarea>
+            </div>
+            <div>
+              <div class="status-note" style="margin-bottom:4px;">逐行修改 Diff（红删 / 绿增）</div>
+              <div id="af-diff-viewer" class="diff-viewer"></div>
+            </div>
+          </div>
         </div>
       </div>
     </section>
@@ -505,10 +707,20 @@
 
       <div id="cmp-result-card" class="card" style="display:none;">
         <div class="card-header">
-          <h2 class="card-title">对比验收结果（Before -> After）</h2>
-          <span id="cmp-summary-badge" class="badge"></span>
+          <h2 class="card-title">对比验收结果（Before -&gt; After）</h2>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+            <span id="cmp-summary-badge" class="badge"></span>
+            <button id="gen-cmp-card-btn" class="btn btn-emerald">生成战报卡</button>
+            <button id="dl-cmp-svg-btn" class="btn" disabled>下载 SVG</button>
+            <button id="dl-cmp-png-btn" class="btn" disabled>下载 PNG</button>
+          </div>
         </div>
         <div id="cmp-metrics" class="diff-box"></div>
+        <div id="cmp-card-preview" class="svg-preview-box" style="display:none;"></div>
+        <div class="card-header" style="margin-top:14px;margin-bottom:4px;">
+          <h3 class="card-title">逐行对比 Diff</h3>
+        </div>
+        <div id="cmp-diff-viewer" class="diff-viewer"></div>
       </div>
     </section>
 
@@ -539,9 +751,52 @@
         </div>
       </div>
     </section>
+
+    <!-- TAB 4: MCP & GITHUB ACTION -->
+    <section id="tab-integrate" class="tab-panel">
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">MCP Server 接入（Cursor / Claude Desktop / Antigravity）</h2>
+            <button class="btn btn-primary copy-snippet-btn" data-target="snip-mcp">复制 JSON</button>
+          </div>
+          <p class="status-note">零第三方依赖，直接通过标准输入输出暴露 <code>audit_text</code>、<code>compare_rewrite</code>、<code>extract_voice_dna</code>、<code>render_audit_card_svg</code> 四个工具。</p>
+          <pre id="snip-mcp" class="prompt-box" style="max-height:320px;">{
+  "mcpServers": {
+    "human-voice": {
+      "command": "python",
+      "args": ["/path/to/human-voice-skill/hv.py", "mcp"]
+    }
+  }
+}</pre>
+        </div>
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">GitHub Action 写作门禁 &amp; Verified 徽章</h2>
+            <button class="btn btn-primary copy-snippet-btn" data-target="snip-action">复制 YAML</button>
+          </div>
+          <p class="status-note">像跑 ESLint 一样在 PR 里自动拦截 AI 套话文档，并生成可挂在 README 上的徽章 JSON。</p>
+          <pre id="snip-action" class="prompt-box" style="max-height:320px;">name: Human-Voice Quality Gate
+on: [pull_request]
+
+jobs:
+  prose-lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: xzciqee081023/human-voice-skill@main
+        with:
+          paths: "docs/,README.md"
+          preset: "tech"
+          fail-above: "25"
+          comment-pr: "true"</pre>
+        </div>
+      </div>
+    </section>
   </main>
 
   <script>
+    const IS_STATIC_MODE = Boolean(window.__HV_STATIC_MODE__);
     const DIM_NAMES = {
       lexical_cliche: "词汇与专栏垫话 (28%)",
       syntax_template: "句法模板与枚举 (22%)",
@@ -551,18 +806,11 @@
     };
 
     let lastInspectResult = null;
+    let lastSingleSvg = "";
+    let lastCompareSvg = "";
     let lastVoiceMarkdown = "";
-    let selectedSentenceId = null;
-
-    // Tab switching
-    document.querySelectorAll(".tab-btn").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
-        document.querySelectorAll(".tab-panel").forEach((p) => p.classList.remove("active"));
-        btn.classList.add("active");
-        document.getElementById("tab-" + btn.dataset.tab).classList.add("active");
-      });
-    });
+    let pyodideReadyPromise = null;
+    let pyodideInstance = null;
 
     function escapeHtml(str) {
       return String(str)
@@ -571,6 +819,340 @@
         .replace(/>/g, "&gt;")
         .replace(/"/g, "&quot;");
     }
+
+    async function ensurePyodide() {
+      if (pyodideInstance) return pyodideInstance;
+      if (pyodideReadyPromise) return pyodideReadyPromise;
+
+      const banner = document.getElementById("engine-banner");
+      const bannerTxt = document.getElementById("engine-banner-text");
+      banner.style.display = "flex";
+      bannerTxt.textContent = "正在加载浏览器本地 Python 运行时（Pyodide，首次约 3~6 秒）...";
+
+      pyodideReadyPromise = (async () => {
+        try {
+          if (!window.loadPyodide) {
+            await new Promise((resolve, reject) => {
+              const sc = document.createElement("script");
+              sc.src = "https://cdn.jsdelivr.net/pyodide/v0.27.5/full/pyodide.js";
+              sc.onload = resolve;
+              sc.onerror = () => reject(new Error("Pyodide script load failed"));
+              document.head.appendChild(sc);
+            });
+          }
+          const py = await window.loadPyodide({
+            indexURL: "https://cdn.jsdelivr.net/pyodide/v0.27.5/full/",
+          });
+          bannerTxt.textContent = "正在同步 human-voice 单一数据源引擎到浏览器沙箱...";
+          const manifest = await fetch("./py/manifest.json").then((r) => r.json());
+          for (const relPath of manifest.files || []) {
+            const content = await fetch("./py/" + relPath).then((r) => r.text());
+            const fullPath = "/hv/" + relPath;
+            const parts = fullPath.split("/").slice(0, -1);
+            let cur = "";
+            for (const p of parts) {
+              if (!p) continue;
+              cur += "/" + p;
+              try { py.FS.mkdir(cur); } catch (_e) {}
+            }
+            py.FS.writeFile(fullPath, content, { encoding: "utf8" });
+          }
+          await py.runPythonAsync(`
+import json, sys
+sys.path.insert(0, "/hv")
+sys.path.insert(0, "/hv/skills/human-voice/scripts")
+from tools.inspector_core import (
+    inspect_with_annotations, compare_with_report, extract_voice_dna,
+    list_benchmarks, load_benchmark, normalize_lock_terms
+)
+from tools.card_svg import render_single_card_svg, render_compare_card_svg
+from tools.auto_fixer import (
+    SYSTEM_PROMPT as AF_SYSTEM_PROMPT,
+    strip_code_fence as af_strip_code_fence,
+    normalize_chat_endpoint as af_normalize_endpoint,
+    compute_line_diff as af_compute_line_diff,
+    build_critic_feedback as af_build_critic_feedback,
+    _candidate_penalty as af_candidate_penalty,
+    _count_added_facts as af_count_added_facts,
+)
+
+def hv_py_benchmarks():
+    return json.dumps({"benchmarks": list_benchmarks()}, ensure_ascii=False)
+
+def hv_py_benchmark(bench_id):
+    return json.dumps(load_benchmark(bench_id), ensure_ascii=False)
+
+def hv_py_inspect(payload_json):
+    p = json.loads(payload_json)
+    res = inspect_with_annotations(
+        p["text"], preset=p.get("preset") or "general",
+        lang=p.get("lang") or "auto", lock_terms=p.get("lock_terms")
+    )
+    return json.dumps(res, ensure_ascii=False)
+
+def hv_py_compare(payload_json):
+    p = json.loads(payload_json)
+    res = compare_with_report(
+        p["before"], p["after"], preset=p.get("preset") or "general",
+        lang=p.get("lang") or "auto", lock_terms=p.get("lock_terms")
+    )
+    return json.dumps(res, ensure_ascii=False)
+
+def hv_py_voice(payload_json):
+    p = json.loads(payload_json)
+    res = extract_voice_dna(p["samples"], name=p.get("name") or "My Voice")
+    return json.dumps(res, ensure_ascii=False)
+
+def hv_py_card(payload_json):
+    p = json.loads(payload_json)
+    preset = p.get("preset") or "general"
+    lang = p.get("lang") or "auto"
+    lock_terms = p.get("lock_terms")
+    if p.get("before") and p.get("after"):
+        cmp_res = compare_with_report(p["before"], p["after"], preset=preset, lang=lang, lock_terms=lock_terms)
+        svg = render_compare_card_svg(cmp_res, title=p.get("title") or "Human-Voice Rewrite Scorecard")
+    else:
+        insp = inspect_with_annotations(p["text"], preset=preset, lang=lang, lock_terms=lock_terms)
+        svg = render_single_card_svg(insp["report"], title=p.get("title") or "Human-Voice Audit Report")
+    return json.dumps({"svg": svg}, ensure_ascii=False)
+
+def hv_py_diff(payload_json):
+    p = json.loads(payload_json)
+    return json.dumps(af_compute_line_diff(p["before"], p["after"]), ensure_ascii=False)
+
+def hv_py_af_helper(payload_json):
+    p = json.loads(payload_json)
+    action = p["action"]
+    if action == "meta":
+        return json.dumps({
+            "system_prompt": AF_SYSTEM_PROMPT,
+            "endpoint": af_normalize_endpoint(p["api_base"]),
+        }, ensure_ascii=False)
+    if action == "eval":
+        raw_text = p["raw_text"]
+        candidate = af_strip_code_fence(p["candidate"])
+        preset = p.get("preset") or "general"
+        lang = p.get("lang") or "auto"
+        lock_terms = normalize_lock_terms(p.get("lock_terms"))
+        target_score = float(p.get("target_score", 25.0))
+        insp = inspect_with_annotations(candidate, preset=preset, lang=lang, lock_terms=lock_terms)
+        cmp_res = compare_with_report(raw_text, candidate, preset=preset, lang=lang, lock_terms=lock_terms)
+        rep = insp["report"]
+        fl = cmp_res.get("fact_lock") or {"passed": True}
+        added_cnt = af_count_added_facts(fl)
+        penalty = af_candidate_penalty(
+            float(rep["ai_risk_score"]), float(rep["over_humanization_score"]),
+            bool(fl.get("passed", True)), bool(rep["term_lock"]["passed"]),
+            added_cnt, target_score
+        )
+        critic = af_build_critic_feedback(
+            candidate, insp, cmp_res, preset=preset, lock_terms=lock_terms, target_score=target_score
+        )
+        return json.dumps({
+            "candidate": candidate,
+            "inspection": insp,
+            "comparison": cmp_res,
+            "added_facts_count": added_cnt,
+            "penalty": penalty,
+            "critic_prompt": critic,
+        }, ensure_ascii=False)
+    raise ValueError("Unknown helper action")
+`);
+          pyodideInstance = py;
+          banner.classList.add("ready");
+          bannerTxt.textContent = "浏览器本地 Python 引擎已就绪（与 CLI / Skill 共用同一份代码）";
+          return py;
+        } catch (err) {
+          banner.classList.add("err");
+          bannerTxt.textContent = "浏览器 Python 引擎加载失败: " + err.message;
+          throw err;
+        }
+      })();
+      return pyodideReadyPromise;
+    }
+
+    async function callPyFunc(fnName, arg) {
+      const py = await ensurePyodide();
+      const fn = py.globals.get(fnName);
+      const raw = arg === undefined ? fn() : fn(JSON.stringify(arg));
+      return JSON.parse(raw);
+    }
+
+    async function staticAutoFix(payload, onStep) {
+      const meta = await callPyFunc("hv_py_af_helper", { action: "meta", api_base: payload.api_base });
+      const initInsp = await callPyFunc("hv_py_inspect", payload);
+      const initRep = initInsp.report;
+      const targetScore = Number(payload.target_score || 25);
+      const maxRounds = Math.min(5, Math.max(1, Number(payload.max_rounds || 3)));
+      const initAi = Number(initRep.ai_risk_score);
+      const initOver = Number(initRep.over_humanization_score);
+
+      if (initAi <= targetScore && initOver <= 25 && initRep.term_lock.passed) {
+        const cmpSame = await callPyFunc("hv_py_compare", { ...payload, before: payload.text, after: payload.text });
+        return {
+          passed: true, already_passed: true, preset: payload.preset, target_score: targetScore,
+          initial_score: initAi, final_score: initAi, best_round: 0, rounds: [],
+          final_text: payload.text, comparison: cmpSame, final_inspection: initInsp,
+          diff: await callPyFunc("hv_py_diff", { before: payload.text, after: payload.text }),
+        };
+      }
+
+      let bestText = payload.text;
+      let bestInsp = initInsp;
+      let bestCmp = await callPyFunc("hv_py_compare", { ...payload, before: payload.text, after: payload.text });
+      let bestEval = await callPyFunc("hv_py_af_helper", {
+        action: "eval", raw_text: payload.text, candidate: payload.text,
+        preset: payload.preset, lang: payload.lang, lock_terms: payload.lock_terms, target_score: targetScore,
+      });
+      let bestPenalty = bestEval.penalty;
+      let bestRound = 0;
+      const rounds = [];
+      let passedAll = false;
+
+      for (let r = 1; r <= maxRounds; r++) {
+        if (onStep) onStep(`正在执行第 ${r}/${maxRounds} 轮改写与门禁复检...`);
+        const prompt = r === 1
+          ? initInsp.fix_prompt + "\n\n### 输出铁律\n仅输出改写后的完整正文，不要输出解释、前缀或 ``` 代码块围栏。"
+          : bestEval.critic_prompt;
+        const headers = { "Content-Type": "application/json" };
+        if ((payload.api_key || "").trim()) headers["Authorization"] = "Bearer " + payload.api_key.trim();
+        const resp = await fetch(meta.endpoint, {
+          method: "POST",
+          headers,
+          body: JSON.stringify({
+            model: (payload.model || "").trim() || "deepseek-chat",
+            temperature: 0.4,
+            messages: [
+              { role: "system", content: meta.system_prompt },
+              { role: "user", content: prompt },
+            ],
+          }),
+        });
+        const llmJson = await resp.json();
+        if (!resp.ok) throw new Error(llmJson.error?.message || `HTTP ${resp.status}`);
+        const content = llmJson.choices?.[0]?.message?.content || "";
+        if (!content.trim()) continue;
+
+        const ev = await callPyFunc("hv_py_af_helper", {
+          action: "eval", raw_text: payload.text, candidate: content,
+          preset: payload.preset, lang: payload.lang, lock_terms: payload.lock_terms, target_score: targetScore,
+        });
+        const rep = ev.inspection.report;
+        const fl = ev.comparison.fact_lock || { passed: true };
+        const isBetter = ev.penalty < bestPenalty;
+        if (isBetter) {
+          bestText = ev.candidate;
+          bestInsp = ev.inspection;
+          bestCmp = ev.comparison;
+          bestEval = ev;
+          bestPenalty = ev.penalty;
+          bestRound = r;
+        }
+        const gateOk = rep.ai_risk_score <= targetScore && rep.over_humanization_score <= 25 &&
+          fl.passed && rep.term_lock.passed && ev.added_facts_count === 0;
+        rounds.push({
+          round: r,
+          ai_risk_score: rep.ai_risk_score,
+          over_humanization_score: rep.over_humanization_score,
+          fact_lock_passed: Boolean(fl.passed),
+          added_facts_count: ev.added_facts_count,
+          term_lock_passed: Boolean(rep.term_lock.passed),
+          verdict: rep.verdict,
+          penalty: ev.penalty,
+          accepted_as_best: isBetter,
+        });
+        if (gateOk) { passedAll = true; break; }
+      }
+
+      return {
+        passed: passedAll,
+        already_passed: false,
+        preset: payload.preset,
+        target_score: targetScore,
+        initial_score: initAi,
+        final_score: bestInsp.report.ai_risk_score,
+        best_round: bestRound,
+        rounds,
+        final_text: bestText,
+        comparison: bestCmp,
+        final_inspection: bestInsp,
+        diff: await callPyFunc("hv_py_diff", { before: payload.text, after: bestText }),
+      };
+    }
+
+    const ApiClient = {
+      async getBenchmarks() {
+        if (IS_STATIC_MODE) return callPyFunc("hv_py_benchmarks");
+        const r = await fetch("/api/benchmarks");
+        return r.json();
+      },
+      async getBenchmark(id) {
+        if (IS_STATIC_MODE) return callPyFunc("hv_py_benchmark", id);
+        const r = await fetch("/api/benchmarks/" + encodeURIComponent(id));
+        if (!r.ok) throw new Error("Benchmark not found");
+        return r.json();
+      },
+      async inspect(payload) {
+        if (IS_STATIC_MODE) return callPyFunc("hv_py_inspect", payload);
+        const r = await fetch("/api/inspect", {
+          method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload),
+        });
+        const data = await r.json();
+        if (!r.ok) throw new Error(data.error || "检验失败");
+        return data;
+      },
+      async compare(payload) {
+        if (IS_STATIC_MODE) return callPyFunc("hv_py_compare", payload);
+        const r = await fetch("/api/compare", {
+          method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload),
+        });
+        const data = await r.json();
+        if (!r.ok) throw new Error(data.error || "对比失败");
+        return data;
+      },
+      async voice(payload) {
+        if (IS_STATIC_MODE) return callPyFunc("hv_py_voice", payload);
+        const r = await fetch("/api/voice", {
+          method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload),
+        });
+        const data = await r.json();
+        if (!r.ok) throw new Error(data.error || "提取失败");
+        return data;
+      },
+      async card(payload) {
+        if (IS_STATIC_MODE) return callPyFunc("hv_py_card", payload);
+        const r = await fetch("/api/card", {
+          method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload),
+        });
+        const data = await r.json();
+        if (!r.ok) throw new Error(data.error || "生成战报卡失败");
+        return data;
+      },
+      async autofix(payload, onStep) {
+        if (IS_STATIC_MODE) return staticAutoFix(payload, onStep);
+        const r = await fetch("/api/autofix", {
+          method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload),
+        });
+        const data = await r.json();
+        if (!r.ok) throw new Error(data.error || "Auto-Fix 失败");
+        return data;
+      },
+    };
+
+    if (IS_STATIC_MODE) {
+      const pill = document.getElementById("runtime-mode-pill");
+      pill.textContent = "Browser Pyodide · Zero Upload";
+      pill.classList.add("static");
+    }
+
+    function switchTab(tabName) {
+      document.querySelectorAll(".tab-btn").forEach((b) => b.classList.toggle("active", b.dataset.tab === tabName));
+      document.querySelectorAll(".tab-panel").forEach((p) => p.classList.toggle("active", p.id === "tab-" + tabName));
+    }
+
+    document.querySelectorAll(".tab-btn").forEach((btn) => {
+      btn.addEventListener("click", () => switchTab(btn.dataset.tab));
+    });
 
     function setEditorMode(mode) {
       const ta = document.getElementById("inspect-text");
@@ -589,14 +1171,70 @@
         bEdit.classList.remove("btn-primary");
       }
     }
-
     document.getElementById("view-edit-btn").addEventListener("click", () => setEditorMode("edit"));
     document.getElementById("view-hl-btn").addEventListener("click", () => setEditorMode("hl"));
 
+    function computeSimpleClientDiff(before, after) {
+      const bLines = (before || "").split(/\r?\n/);
+      const aLines = (after || "").split(/\r?\n/);
+      const out = [];
+      let i = 0, j = 0;
+      while (i < bLines.length || j < aLines.length) {
+        if (i < bLines.length && j < aLines.length && bLines[i] === aLines[j]) {
+          out.push({ type: "equal", text: bLines[i] });
+          i++; j++;
+        } else {
+          if (i < bLines.length) { out.push({ type: "delete", text: bLines[i] }); i++; }
+          if (j < aLines.length) { out.push({ type: "insert", text: aLines[j] }); j++; }
+        }
+      }
+      return out;
+    }
+
+    function renderDiffHtml(diffItems) {
+      if (!diffItems || !diffItems.length) {
+        return '<div class="diff-line diff-eq">（无差异）</div>';
+      }
+      return diffItems.map((d) => {
+        const cls = d.type === "delete" ? "diff-del" : d.type === "insert" ? "diff-ins" : "diff-eq";
+        const prefix = d.type === "delete" ? "- " : d.type === "insert" ? "+ " : "  ";
+        return `<div class="diff-line ${cls}">${escapeHtml(prefix + d.text)}</div>`;
+      }).join("");
+    }
+
+    function downloadTextFile(content, filename, mime) {
+      const blob = new Blob([content], { type: mime });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = filename;
+      a.click();
+    }
+
+    function downloadSvgAsPng(svgString, filename) {
+      const svgBlob = new Blob([svgString], { type: "image/svg+xml;charset=utf-8" });
+      const url = URL.createObjectURL(svgBlob);
+      const img = new Image();
+      img.onload = () => {
+        const scale = 2;
+        const canvas = document.createElement("canvas");
+        canvas.width = (img.width || 860) * scale;
+        canvas.height = (img.height || 460) * scale;
+        const ctx = canvas.getContext("2d");
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        URL.revokeObjectURL(url);
+        canvas.toBlob((pngBlob) => {
+          const a = document.createElement("a");
+          a.href = URL.createObjectURL(pngBlob);
+          a.download = filename;
+          a.click();
+        }, "image/png");
+      };
+      img.src = url;
+    }
+
     async function loadBenchmarksList() {
       try {
-        const res = await fetch("/api/benchmarks");
-        const data = await res.json();
+        const data = await ApiClient.getBenchmarks();
         const sel1 = document.getElementById("bench-select");
         const sel2 = document.getElementById("cmp-bench-select");
         for (const item of data.benchmarks || []) {
@@ -604,7 +1242,6 @@
           opt1.value = item.id;
           opt1.textContent = item.title;
           sel1.appendChild(opt1);
-
           if (item.has_after) {
             const opt2 = document.createElement("option");
             opt2.value = item.id;
@@ -617,23 +1254,22 @@
       }
     }
 
-    document.getElementById("bench-select").addEventListener("change", async (e) => {
-      const id = e.target.value;
+    async function loadAndInspectBenchmark(id) {
       if (!id) return;
-      const res = await fetch("/api/benchmarks/" + encodeURIComponent(id));
-      const data = await res.json();
+      const data = await ApiClient.getBenchmark(id);
       document.getElementById("inspect-text").value = data.before || "";
       document.getElementById("preset-select").value = data.preset || "general";
       document.getElementById("lock-terms-input").value = data.lock_terms || "";
       setEditorMode("edit");
       await runInspect();
-    });
+    }
+
+    document.getElementById("bench-select").addEventListener("change", (e) => loadAndInspectBenchmark(e.target.value));
 
     document.getElementById("cmp-bench-select").addEventListener("change", async (e) => {
       const id = e.target.value;
       if (!id) return;
-      const res = await fetch("/api/benchmarks/" + encodeURIComponent(id));
-      const data = await res.json();
+      const data = await ApiClient.getBenchmark(id);
       document.getElementById("cmp-before").value = data.before || "";
       document.getElementById("cmp-after").value = data.after || "";
       document.getElementById("cmp-preset").value = data.preset || "general";
@@ -653,7 +1289,6 @@
     });
 
     function selectSentence(sentObj) {
-      selectedSentenceId = sentObj.id;
       document.querySelectorAll(".sent-span").forEach((el) => {
         el.classList.toggle("sent-selected", Number(el.dataset.sid) === sentObj.id);
       });
@@ -671,23 +1306,10 @@
 
     async function runInspect() {
       const text = document.getElementById("inspect-text").value;
-      if (!text.trim()) {
-        alert("请先输入或加载待检验文本。");
-        return;
-      }
+      if (!text.trim()) { alert("请先输入或加载待检验文本。"); return; }
       const preset = document.getElementById("preset-select").value;
       const lock_terms = document.getElementById("lock-terms-input").value;
-
-      const res = await fetch("/api/inspect", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text, preset, lock_terms }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        alert(data.error || "检验失败");
-        return;
-      }
+      const data = await ApiClient.inspect({ text, preset, lock_terms });
       lastInspectResult = data;
       renderInspectResult(data);
       setEditorMode("hl");
@@ -696,11 +1318,7 @@
     function renderInspectResult(data) {
       const rep = data.report;
       const banner = document.getElementById("verdict-banner");
-      const badgeCls = rep.verdict.startsWith("PASS")
-        ? "badge-pass"
-        : rep.verdict.startsWith("WARN")
-        ? "badge-warn"
-        : "badge-fail";
+      const badgeCls = rep.verdict.startsWith("PASS") ? "badge-pass" : rep.verdict.startsWith("WARN") ? "badge-warn" : "badge-fail";
       banner.innerHTML = `<span class="badge ${badgeCls}">${escapeHtml(rep.verdict)}</span> <span class="status-note">(${rep.language.toUpperCase()} | ${rep.total_tokens} tokens | ${rep.sentence_count} 句)</span>`;
 
       document.getElementById("kpi-ai").textContent = `${rep.ai_risk_score}`;
@@ -731,7 +1349,6 @@
         ? allFlags.map((f) => `<span class="flag-chip">${escapeHtml(f)}</span>`).join("")
         : `<span class="badge badge-pass">无篇章结构或油腻告警</span>`;
 
-      // Highlighted prose view
       const hlEl = document.getElementById("hl-view");
       hlEl.innerHTML = "";
       const sentById = new Map((data.sentences || []).map((s) => [s.id, s]));
@@ -756,7 +1373,6 @@
         hlEl.appendChild(pDiv);
       }
 
-      // Hotspot list
       const hsEl = document.getElementById("hotspot-list");
       const hotspots = (data.sentences || []).filter((s) => s.issues && s.issues.length);
       if (!hotspots.length) {
@@ -780,6 +1396,7 @@
       document.getElementById("fix-prompt-preview").textContent = data.fix_prompt || "";
       document.getElementById("copy-prompt-btn").disabled = false;
       document.getElementById("export-md-btn").disabled = false;
+      document.getElementById("gen-single-card-btn").disabled = false;
     }
 
     document.getElementById("run-inspect-btn").addEventListener("click", runInspect);
@@ -795,32 +1412,115 @@
 
     document.getElementById("export-md-btn").addEventListener("click", () => {
       if (!lastInspectResult) return;
-      const blob = new Blob([lastInspectResult.report_markdown + "\n"], { type: "text/markdown;charset=utf-8" });
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(blob);
-      a.download = "human-voice-report.md";
-      a.click();
+      downloadTextFile(lastInspectResult.report_markdown + "\n", "human-voice-report.md", "text/markdown;charset=utf-8");
+    });
+
+    document.getElementById("gen-single-card-btn").addEventListener("click", async () => {
+      const text = document.getElementById("inspect-text").value;
+      const preset = document.getElementById("preset-select").value;
+      const lock_terms = document.getElementById("lock-terms-input").value;
+      const res = await ApiClient.card({ text, preset, lock_terms });
+      lastSingleSvg = res.svg;
+      document.getElementById("single-card-preview").innerHTML = res.svg;
+      document.getElementById("single-card-wrap").style.display = "block";
+    });
+
+    document.getElementById("dl-single-svg-btn").addEventListener("click", () => {
+      if (lastSingleSvg) downloadTextFile(lastSingleSvg, "human-voice-audit.svg", "image/svg+xml;charset=utf-8");
+    });
+    document.getElementById("dl-single-png-btn").addEventListener("click", () => {
+      if (lastSingleSvg) downloadSvgAsPng(lastSingleSvg, "human-voice-audit.png");
+    });
+
+    // Auto-Fix localStorage & runner
+    function loadSavedAfConfig() {
+      document.getElementById("af-api-base").value = localStorage.getItem("hv_af_base") || "https://api.deepseek.com/v1";
+      document.getElementById("af-api-key").value = localStorage.getItem("hv_af_key") || "";
+      document.getElementById("af-model").value = localStorage.getItem("hv_af_model") || "deepseek-chat";
+    }
+    function saveAfConfig() {
+      localStorage.setItem("hv_af_base", document.getElementById("af-api-base").value);
+      localStorage.setItem("hv_af_key", document.getElementById("af-api-key").value);
+      localStorage.setItem("hv_af_model", document.getElementById("af-model").value);
+    }
+    loadSavedAfConfig();
+    ["af-api-base", "af-api-key", "af-model"].forEach((id) => {
+      document.getElementById(id).addEventListener("change", saveAfConfig);
+    });
+
+    document.querySelectorAll(".provider-preset").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.getElementById("af-api-base").value = btn.dataset.base;
+        document.getElementById("af-model").value = btn.dataset.model;
+        saveAfConfig();
+      });
+    });
+
+    document.getElementById("run-autofix-btn").addEventListener("click", async () => {
+      const text = document.getElementById("inspect-text").value;
+      if (!text.trim()) { alert("请先在上方输入或加载待改写文本。"); return; }
+      saveAfConfig();
+      const btn = document.getElementById("run-autofix-btn");
+      const oldText = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = "闭环改写中...";
+      try {
+        const res = await ApiClient.autofix({
+          text,
+          preset: document.getElementById("preset-select").value,
+          lock_terms: document.getElementById("lock-terms-input").value,
+          api_base: document.getElementById("af-api-base").value,
+          api_key: document.getElementById("af-api-key").value,
+          model: document.getElementById("af-model").value,
+          max_rounds: Number(document.getElementById("af-max-rounds").value || 3),
+          target_score: Number(document.getElementById("af-target-score").value || 25),
+        }, (msg) => { btn.textContent = msg; });
+
+        document.getElementById("af-result-box").style.display = "block";
+        const badgeCls = res.passed ? "badge-pass" : "badge-warn";
+        const statusTxt = res.already_passed ? "原文已达标（0 轮跳过）" : (res.passed ? "闭环验收 PASS" : "已保留 Best-of-N 最优版本");
+        document.getElementById("af-summary-line").innerHTML =
+          `<span class="badge ${badgeCls}">${statusTxt}</span> · AI 风险分：${res.initial_score} -> ${res.final_score} (Best Round #${res.best_round})`;
+
+        const trajEl = document.getElementById("af-trajectory");
+        trajEl.innerHTML = (res.rounds || []).map((r) => `
+          <span class="step-chip ${r.accepted_as_best ? "best" : ""}">
+            R${r.round}: AI=${r.ai_risk_score} | 油腻=${r.over_humanization_score} | Fact=${r.fact_lock_passed ? "OK" : "MISS"} | Term=${r.term_lock_passed ? "OK" : "MISS"}
+          </span>
+        `).join("") || `<span class="step-chip best">无需改写，直接达标</span>`;
+
+        document.getElementById("af-output-text").value = res.final_text || "";
+        document.getElementById("af-diff-viewer").innerHTML = renderDiffHtml(res.diff || []);
+      } catch (err) {
+        alert("Auto-Fix 失败: " + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = oldText;
+      }
+    });
+
+    document.getElementById("af-copy-btn").addEventListener("click", async () => {
+      await navigator.clipboard.writeText(document.getElementById("af-output-text").value);
+      const b = document.getElementById("af-copy-btn");
+      const o = b.textContent; b.textContent = "已复制 ✓"; setTimeout(() => b.textContent = o, 1400);
+    });
+
+    document.getElementById("af-to-compare-btn").addEventListener("click", async () => {
+      document.getElementById("cmp-before").value = document.getElementById("inspect-text").value;
+      document.getElementById("cmp-after").value = document.getElementById("af-output-text").value;
+      document.getElementById("cmp-preset").value = document.getElementById("preset-select").value;
+      document.getElementById("cmp-lock-terms").value = document.getElementById("lock-terms-input").value;
+      switchTab("compare");
+      await runCompare();
     });
 
     async function runCompare() {
       const before = document.getElementById("cmp-before").value;
       const after = document.getElementById("cmp-after").value;
-      if (!before.trim() || !after.trim()) {
-        alert("请同时填入 Before 和 After 两段文本。");
-        return;
-      }
+      if (!before.trim() || !after.trim()) { alert("请同时填入 Before 和 After 两段文本。"); return; }
       const preset = document.getElementById("cmp-preset").value;
       const lock_terms = document.getElementById("cmp-lock-terms").value;
-      const res = await fetch("/api/compare", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ before, after, preset, lock_terms }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        alert(data.error || "对比失败");
-        return;
-      }
+      const data = await ApiClient.compare({ before, after, preset, lock_terms });
 
       const card = document.getElementById("cmp-result-card");
       card.style.display = "block";
@@ -842,8 +1542,8 @@
       document.getElementById("cmp-metrics").innerHTML = `
         <div class="kpi">
           <div class="kpi-label">节奏与篇幅变化</div>
-          <div style="font-size:14px;font-weight:700;margin-top:4px;">句长 CV: ${data.cv_before} -> ${data.cv_after}</div>
-          <div class="status-note">篇幅变化: ${data.length_delta_pct >= 0 ? "+" : ""}${data.length_delta_pct}% | 油腻分: ${data.before_over_humanization} -> ${data.after_over_humanization}</div>
+          <div style="font-size:14px;font-weight:700;margin-top:4px;">句长 CV: ${data.cv_before} -&gt; ${data.cv_after}</div>
+          <div class="status-note">篇幅变化: ${data.length_delta_pct >= 0 ? "+" : ""}${data.length_delta_pct}% | 油腻分: ${data.before_over_humanization} -&gt; ${data.after_over_humanization}</div>
         </div>
         <div class="kpi">
           <div class="kpi-label">Fact-Lock 事实硬核对</div>
@@ -856,14 +1556,43 @@
           <div style="margin-top:6px;">${tlHtml}</div>
         </div>
       `;
+
+      const diffItems = IS_STATIC_MODE
+        ? await callPyFunc("hv_py_diff", { before, after })
+        : computeSimpleClientDiff(before, after);
+      document.getElementById("cmp-diff-viewer").innerHTML = renderDiffHtml(diffItems);
     }
 
     document.getElementById("run-compare-btn").addEventListener("click", runCompare);
 
+    document.getElementById("gen-cmp-card-btn").addEventListener("click", async () => {
+      const before = document.getElementById("cmp-before").value;
+      const after = document.getElementById("cmp-after").value;
+      if (!before.trim() || !after.trim()) return;
+      const res = await ApiClient.card({
+        before, after,
+        preset: document.getElementById("cmp-preset").value,
+        lock_terms: document.getElementById("cmp-lock-terms").value,
+      });
+      lastCompareSvg = res.svg;
+      const preview = document.getElementById("cmp-card-preview");
+      preview.innerHTML = res.svg;
+      preview.style.display = "block";
+      document.getElementById("dl-cmp-svg-btn").disabled = false;
+      document.getElementById("dl-cmp-png-btn").disabled = false;
+    });
+
+    document.getElementById("dl-cmp-svg-btn").addEventListener("click", () => {
+      if (lastCompareSvg) downloadTextFile(lastCompareSvg, "human-voice-compare.svg", "image/svg+xml;charset=utf-8");
+    });
+    document.getElementById("dl-cmp-png-btn").addEventListener("click", () => {
+      if (lastCompareSvg) downloadSvgAsPng(lastCompareSvg, "human-voice-compare.png");
+    });
+
     document.getElementById("load-voice-demo-btn").addEventListener("click", async () => {
       const [r1, r2] = await Promise.all([
-        fetch("/api/benchmarks/zh_tech_blog").then((r) => r.json()),
-        fetch("/api/benchmarks/human_control_zh").then((r) => r.json()),
+        ApiClient.getBenchmark("zh_tech_blog"),
+        ApiClient.getBenchmark("human_control_zh"),
       ]);
       document.getElementById("voice-samples").value = (r1.after || "") + "\n\n===\n\n" + (r2.before || "");
     });
@@ -872,20 +1601,8 @@
       const raw = document.getElementById("voice-samples").value;
       const samples = raw.split(/\n\s*===\s*\n/).map((s) => s.trim()).filter(Boolean);
       const name = document.getElementById("voice-name").value || "My Voice";
-      if (!samples.length) {
-        alert("请先输入至少一篇范文。");
-        return;
-      }
-      const res = await fetch("/api/voice", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ samples, name }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        alert(data.error || "提取失败");
-        return;
-      }
+      if (!samples.length) { alert("请先输入至少一篇范文。"); return; }
+      const data = await ApiClient.voice({ samples, name });
       lastVoiceMarkdown = data.markdown || "";
       document.getElementById("voice-output").textContent = lastVoiceMarkdown;
       document.getElementById("copy-voice-btn").disabled = false;
@@ -895,20 +1612,34 @@
     document.getElementById("copy-voice-btn").addEventListener("click", async () => {
       await navigator.clipboard.writeText(lastVoiceMarkdown);
       const btn = document.getElementById("copy-voice-btn");
-      const old = btn.textContent;
-      btn.textContent = "已复制 ✓";
-      setTimeout(() => (btn.textContent = old), 1500);
+      const old = btn.textContent; btn.textContent = "已复制 ✓"; setTimeout(() => (btn.textContent = old), 1500);
     });
 
     document.getElementById("dl-voice-btn").addEventListener("click", () => {
-      const blob = new Blob([lastVoiceMarkdown + "\n"], { type: "text/markdown;charset=utf-8" });
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(blob);
-      a.download = "voice-profile.md";
-      a.click();
+      downloadTextFile(lastVoiceMarkdown + "\n", "voice-profile.md", "text/markdown;charset=utf-8");
     });
 
-    loadBenchmarksList();
+    document.querySelectorAll(".copy-snippet-btn").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const target = document.getElementById(btn.dataset.target);
+        if (!target) return;
+        await navigator.clipboard.writeText(target.textContent);
+        const old = btn.textContent; btn.textContent = "已复制 ✓"; setTimeout(() => (btn.textContent = old), 1400);
+      });
+    });
+
+    (async () => {
+      await loadBenchmarksList();
+      const params = new URLSearchParams(window.location.search);
+      const tabParam = params.get("tab");
+      if (tabParam) switchTab(tabParam);
+      const demoId = params.get("demo");
+      if (demoId) {
+        const sel = document.getElementById("bench-select");
+        sel.value = demoId;
+        await loadAndInspectBenchmark(demoId);
+      }
+    })();
   </script>
 </body>
 </html>

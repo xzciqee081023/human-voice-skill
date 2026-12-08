@@ -1,5 +1,13 @@
 # Changelog
 
+## v3.0.0 — 2026-12-08
+### Auto-Loop 闭环改写、MCP/Action 原生入口与浏览器零安装工作台
+- **Auto-Loop 闭环自动改写**（`tools/auto_fixer.py` + `hv.py fix` + `POST /api/autofix`）：支持任意 OpenAI 兼容端点（DeepSeek/OpenAI/Ollama），自动执行「初检 → 改写 → 复检 → Critic 定向打回」闭环并保留 Best-of-N 最优版本，支持行级 Diff 展示。
+- **暗夜极客风战报卡导出**（`tools/card_svg.py` + `hv.py card` + `POST /api/card`）：纯 Python 生成单篇体检卡与 Before/After 分数跳水对比卡（SVG & 浏览器 2x PNG）。
+- **零依赖原生 MCP Server & GitHub Action**（`tools/mcp_server.py` + `hv.py mcp` + `action.yml` + `tools/ci_check.py`）：暴露 `audit_text`、`compare_rewrite`、`extract_voice_dna`、`render_audit_card_svg`，并支持 PR 写作质量门禁与 shields.io 徽章 JSON。
+- **双模零安装 GitHub Pages 在线工作台**（`tools/build_pages.py` + `.github/workflows/pages.yml`）：静态模式下通过 Pyodide 在浏览器沙箱直接运行同一份 Python 源码（隐私零上传）。
+- **门面与 CI 升级**：切换英文主入口 [README.md](./README.md) + 完整中文 [README_CN.md](./README_CN.md)，嵌入实机截图与战报卡，新增 Python 3.10/3.12/3.14 CI 矩阵。
+
 ## v2.2.0 — 2026-12-07
 ### 本地文本检验工作台与统一 CLI（双形态工具化）
 - **本地 Web 检验工作台**（`tools/inspector_server.py` + `tools/static/index.html` + `launch_inspector.bat`）：零依赖纯标准库离线运行，支持原文逐句红/黄高亮、点击查看单句病因、**一键复制精准 AI 修复指令**、导出 Markdown 报告、Before/After Fact/Term-Lock 对比、Voice DNA 提取，以及一键加载仓库内置 9 组样例。
