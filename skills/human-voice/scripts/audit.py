@@ -94,6 +94,14 @@ ZH_HIGH_CLICHES: list[tuple[str, float]] = [
     ("深刻叩问", 2.2),
     ("破局密钥", 2.2),
     ("时代车轮", 2.2),
+    ("降维打击", 1.9),
+    ("抢占心智", 1.8),
+    ("抢占用户心智", 1.8),
+    ("颗粒度", 1.6),
+    ("熵增", 1.8),
+    ("时间褶皱", 2.0),
+    ("克莱因瓶", 2.0),
+    ("破局之道", 1.9),
 ]
 
 ZH_MID_CLICHES: list[tuple[str, float]] = [
@@ -146,6 +154,14 @@ EN_HIGH_CLICHES: list[tuple[str, float]] = [
     (r"\blet that sink in\b", 2.2),
     (r"\brest assured\b", 1.8),
     (r"\bi hope this email finds you well\b", 2.4),
+    (r"\bhere'?s the catch\b", 2.0),
+    (r"\bthe (?:real )?kicker\b", 1.9),
+    (r"\blet'?s unpack\b", 2.0),
+    (r"\bsheds?\s+light\s+on\b", 2.0),
+    (r"\bquietly\s+reshap\w+\b", 2.0),
+    (r"\bstark\s+reminder\b", 1.9),
+    (r"\boffers?\s+valuable\s+insights?\s+into\b", 2.0),
+    (r"\bbroader\s+(?:implications|landscape)\b", 1.8),
 ]
 
 EN_MID_CLICHES: list[tuple[str, float]] = [
@@ -154,6 +170,8 @@ EN_MID_CLICHES: list[tuple[str, float]] = [
     (r"\badditionally\b", 1.0),
     (r"\bconsequently\b", 1.0),
     (r"\bultimately\b", 1.0),
+    (r"\bnotably\b", 1.1),
+    (r"\bimportantly\b", 1.0),
     (r"\blandscape\b", 1.2),
     (r"\bfoster\w*\b", 1.2),
     (r"\bharness\w*\b", 1.3),
@@ -179,6 +197,8 @@ ZH_META_SIGNPOST_PATTERNS: list[tuple[str, re.Pattern[str], float]] = [
     ("分析…前/顺着…往下", re.compile(r"(?:分析|讨论|谈到)[^，。]{1,12}前[，,]|顺着[^，。]{1,16}往下(?:查|看|想|推)"), 1.7),
     ("站在…角度/节点", re.compile(r"站在[^，。]{2,18}(?:角度|节点|立场|高度)(?:上)?(?:看|来说|而言)?"), 1.6),
     ("算有了交代", re.compile(r"算(?:是)?有了(?:一个)?交代"), 1.6),
+    ("说白了/说到底", re.compile(r"(?:说白了|说到底)[，,]"), 1.6),
+    ("背后折射出", re.compile(r"(?:这)?背后(?:折射|映射|藏着)出?(?:的)?(?:其实)?是"), 1.7),
 ]
 
 ZH_OPED_CLICHE_PATTERNS: list[tuple[str, re.Pattern[str], float]] = [
@@ -217,6 +237,7 @@ PERSONA_COSPLAY_RE = re.compile(
 SYNTAX_TEMPLATES: list[tuple[str, re.Pattern[str], float, int]] = [
     ("不仅…而且/更是", re.compile(r"不仅(?:仅)?[^。！？\n]{1,35}(?:更是|而且|还|也)"), 1.8, 2),
     ("不是…而是", re.compile(r"(?:从来)?不是[^。！？\n]{1,30}而是"), 1.6, 2),
+    ("不在于…而在于", re.compile(r"(?:真正的(?:问题|挑战|差距)|关键|核心)?不在于[^。！？\n]{1,32}而在于"), 1.8, 2),
     ("与其说…不如说", re.compile(r"与其说[^。！？\n]{1,30}不如说"), 1.8, 2),
     ("一方面…另一方面", re.compile(r"一方面[^。！？\n]{1,45}另一方面"), 2.0, 1),
     ("在…背景下/浪潮下", re.compile(r"在[^，。！？\n]{2,25}的(?:大)?(?:背景|浪潮|趋势|格局|时代)下"), 1.9, 1),
@@ -233,8 +254,14 @@ SYNTAX_TEMPLATES: list[tuple[str, re.Pattern[str], float, int]] = [
     ),
     (
         "It's not just X, it's Y",
-        re.compile(r"\bit(?:'s| is)\s+not\s+(?:just|merely|only)\b[^.!?\n]{1,50}(?:—|--|;|:|,)\s*it(?:'s| is)\b", re.I),
+        re.compile(r"\b(?:it|this)(?:'s| is| isn't| is not)\s+(?:not\s+)?(?:just|merely|only)\b[^.!?\n]{1,65}(?:—|--|;|:|,)\s*it(?:'s| is)\b", re.I),
         2.2,
+        1,
+    ),
+    (
+        "Trailing -ing inflation",
+        re.compile(r",\s*(?:thereby\s+)?(?:highlighting|underscoring|reflecting|demonstrating|signaling|shaping|paving)\s+(?:the\s+)?(?:broader|continued|growing|significant|profound|vital|crucial|future)\b", re.I),
+        2.1,
         1,
     ),
     ("Not only ... but also", re.compile(r"\bnot only\b[^.!?\n]{1,55}\bbut(?:\s+also)?\b", re.I), 1.7, 2),
@@ -251,13 +278,13 @@ OPENING_FORMULA_RE = re.compile(
     re.IGNORECASE,
 )
 CLOSING_FORMULA_RE = re.compile(
-    r"(?:展望未来|让我们|携手|共同迎接|未来已来|拭目以待|总而言之|综上所述|点赞收藏|评论区告诉我"
+    r"(?:展望未来|让我们|携手|共同迎接|未来已来|拭目以待|总而言之|综上所述|归根结底|破局之道|点赞收藏|评论区告诉我"
     r"|moving\s+forward|looking\s+ahead|only\s+time\s+will\s+tell|in\s+conclusion"
     r"|by\s+embracing\s+.{2,30}unlock|curious\s+to\s+hear\s+how\s+others)",
     re.IGNORECASE,
 )
 FALSE_BALANCE_RE = re.compile(
-    r"(?:是一把双刃剑|辩证看待|在.{2,15}与.{2,15}之间(?:寻找|取得)平衡|既有机遇也有挑战"
+    r"(?:是一把双刃剑|辩证看待|在.{2,15}与.{2,15}之间(?:寻找|取得|找到)(?:真正的)?(?:平衡|破局)|既有机遇也有挑战"
     r"|double-edged\s+sword|strike\s+a\s+balance\s+between|both\s+opportunities\s+and\s+challenges)",
     re.IGNORECASE,
 )
@@ -450,7 +477,17 @@ def _score_syntax(sentences: list[SentenceItem], total_tokens: int) -> tuple[flo
         for idx in q_indices[:3]:
             per_sent.setdefault(idx, []).append("设问自答换段拐杖")
 
-    if len(sentences) >= 4 and em_dash_sents / len(sentences) > 0.35:
+    if len(sentences) >= 5 and em_dash_sents >= 3 and em_dash_sents / len(sentences) >= 0.35:
+        weighted_hits += min(4.5, em_dash_sents * 0.9)
+        hit_count += 1
+        flagged_dash = 0
+        for idx, s in enumerate(sentences):
+            if "——" in s.text or "—" in s.text:
+                per_sent.setdefault(idx, []).append("破折号(—)高频滥用")
+                flagged_dash += 1
+                if flagged_dash >= 3:
+                    break
+    elif len(sentences) >= 4 and em_dash_sents / len(sentences) > 0.35:
         weighted_hits += 1.5
 
     effective_scale = total_tokens / 120.0 if total_tokens <= 1200 else 10.0 + (total_tokens - 1200) / 220.0
@@ -606,9 +643,15 @@ def _score_structure(
         score += min(22.0, len(persona_hits) * 7.0)
         flags.append(f"贴标式人设打卡 ({len(persona_hits)} 处)")
 
+    if sentences:
+        em_dash_sents = sum(1 for s in sentences if "——" in s.text or "—" in s.text)
+        if len(sentences) >= 5 and em_dash_sents >= 3 and em_dash_sents / len(sentences) >= 0.35:
+            score += 14.0
+            flags.append(f"破折号(—)高频滥用 ({em_dash_sents}/{len(sentences)} 句)")
+
     if sentences and CLOSING_FORMULA_RE.search(sentences[-1].text) is None:
         tail = sentences[-1].text
-        if re.search(r"从来不是|只有.{2,24}才算真正", tail):
+        if re.search(r"从来不是|只有.{2,24}才算真正|破局之道|只有.{2,28}才能在.{2,20}之间", tail):
             score += 18.0
             flags.append("高阶专栏感悟式升华结尾")
 
@@ -771,8 +814,10 @@ def _suggest_fix(issues: list[str]) -> str:
         tips.append("删去空洞过渡/黑话，改用具体动作或数据")
     if "翻译腔" in joined or "被字句" in joined:
         tips.append("拆开长定语链，改成顺畅主动短句")
-    if "模板句式" in joined:
-        tips.append("拆掉固定对偶/排比骨架，直接下判断")
+    if "模板句式" in joined or "Trailing -ing" in joined:
+        tips.append("拆掉固定对偶/排比或尾随意义升华分句，直接下判断")
+    if "破折号" in joined:
+        tips.append("删掉多余破折号，改用句号或逗号直接断句")
     if not tips:
         tips.append("精简修辞并调整句子长短节奏")
     return "；".join(tips)

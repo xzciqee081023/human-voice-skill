@@ -90,6 +90,30 @@ class TestBenchmarksAndControls(unittest.TestCase):
                 self.assertLessEqual(a_rep["over_humanization_score"], 25.0, f"{after_name} greasy too high: {a_rep}")
                 self.assertTrue(a_rep["verdict"].startswith("PASS"), f"{after_name} verdict={a_rep['verdict']}")
 
+    def test_v31_self_trained_benchmarks_and_fact_term_lock(self) -> None:
+        trained_cases = [
+            ("zh_deepseek_essay_before.md", "zh_deepseek_essay_after.md", "essay", "zh", ["Agent", "RAG", "Token", "SLA"], 35.0),
+            ("en_stealth_tech_before.md", "en_stealth_tech_after.md", "tech", "en", ["MCP", "stdio", "JSON-RPC", "p99"], 46.0),
+            ("en_academic_before.md", "en_academic_after.md", "academic", "en", ["ResNet-50", "ablation", "F1-score", "baseline"], 46.0),
+        ]
+        for b_name, a_name, preset, expected_lang, terms, min_before in trained_cases:
+            with self.subTest(trained_case=b_name):
+                b_txt = (BENCH_DIR / b_name).read_text(encoding="utf-8")
+                a_txt = (BENCH_DIR / a_name).read_text(encoding="utf-8")
+                b_rep = analyze_text(b_txt, preset=preset, lock_terms=terms)
+                a_rep = analyze_text(a_txt, preset=preset, lock_terms=terms)
+                cmp_res = compare_reports(b_rep, a_rep, before_text=b_txt, after_text=a_txt)
+
+                self.assertEqual(b_rep["language"], expected_lang)
+                self.assertEqual(a_rep["language"], expected_lang)
+                self.assertGreaterEqual(b_rep["ai_risk_score"], min_before, f"{b_name} too low: {b_rep}")
+                self.assertLessEqual(a_rep["ai_risk_score"], 25.0, f"{a_name} too high: {a_rep}")
+                self.assertLessEqual(a_rep["over_humanization_score"], 25.0)
+                self.assertTrue(a_rep["verdict"].startswith("PASS"))
+                self.assertTrue(cmp_res["fact_lock"]["passed"], f"Fact-Lock failed on {a_name}: {cmp_res['fact_lock']}")
+                self.assertFalse(cmp_res["fact_lock"]["has_added_numbers"], f"Added numbers in {a_name}: {cmp_res['fact_lock']}")
+                self.assertTrue(cmp_res["term_lock"]["passed"], f"Term-Lock failed on {a_name}")
+
     def test_pure_human_controls_have_zero_false_positives(self) -> None:
         for fname, preset, lang in [
             ("human_control_zh.md", "essay", "zh"),

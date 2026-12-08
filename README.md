@@ -109,7 +109,7 @@ jobs:
 
 ---
 
-## Verified Benchmarks (7 Contrast Pairs + 2 Pure-Human Zero-False-Positive Controls)
+## Verified Benchmarks (10 Contrast Pairs + 2 Pure-Human Zero-False-Positive Controls)
 
 Measured directly against [`benchmarks/`](./benchmarks) (`PASS`: `AI Risk <= 25` & `Greasy <= 25`):
 
@@ -122,6 +122,9 @@ Measured directly against [`benchmarks/`](./benchmarks) (`PASS`: `AI Risk <= 25`
 | Chinese Academic Paper (`academic`, 4 locked terms) | **50.4** / 0.0 (FAIL) | **4.2** / 0.0 (PASS) | `-46.2` (`Term-Lock PASS`) |
 | Chinese Social Review (`social`, over-humanized) | 11.9 / **100.0** (FAIL) | **4.6** / 0.0 (PASS) | Greasy cleared (0 hotspots) |
 | **Gen-2 Stealth Column AI** (`essay`, 6 locked terms) | **46.1** / 0.0 (FAIL) | **9.3** / 0.0 (PASS) | `-36.8` (`Fact/Term-Lock PASS`) |
+| **DeepSeek WeChat Essay** (`essay`, 4 locked terms) | **37.1** / 0.0 (WARN) | **2.7** / 0.0 (PASS) | `-34.4` (`Fact/Term-Lock PASS`) |
+| **GPT/Claude Em-Dash Tech Post** (`tech`, 4 locked terms) | **55.0** / 0.0 (FAIL) | **3.7** / 0.0 (PASS) | `-51.3` (`Fact/Term-Lock PASS`) |
+| **WP:AISIGNS Academic Prose** (`academic`, 4 locked terms) | **55.2** / 0.0 (FAIL) | **2.9** / 0.0 (PASS) | `-52.3` (`Fact/Term-Lock PASS`) |
 | **Human Control: Chinese Bookstore Essay** (`essay`) | — | **3.4** / 0.0 (PASS) | **0 false positives** (`CV=0.417`) |
 | **Human Control: English Engineering Log** (`essay`) | — | **2.2** / 0.0 (PASS) | **0 false positives** (`CV=0.503`) |
 

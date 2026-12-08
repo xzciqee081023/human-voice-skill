@@ -109,7 +109,7 @@ jobs:
 
 ---
 
-## 实测 Benchmarks 对比（7 组对照 + 2 组纯人类零误杀验证）
+## 实测 Benchmarks 对比（10 组对照 + 2 组纯人类零误杀验证）
 
 基于 [`benchmarks/`](./benchmarks) 实测（`AI Risk <= 25` 且 `Greasy <= 25` 为 `PASS`）：
 
@@ -122,6 +122,9 @@ jobs:
 | 中文学术论文 (`academic`, 锁4术语) | **50.4** / 0.0 (FAIL) | **4.2** / 0.0 (PASS) | `-46.2` (`Term-Lock PASS`) |
 | 中文社媒体验 (`social`, 豆包油腻体) | 11.9 / **100.0** (FAIL) | **4.6** / 0.0 (PASS) | 油腻清零 (0 热点) |
 | **Gen-2 隐蔽专栏 AI** (`essay`, 锁6法学术语) | **46.1** / 0.0 (FAIL) | **9.3** / 0.0 (PASS) | `-36.8` (`Fact/Term-Lock PASS`) |
+| **DeepSeek 公众号体** (`essay`, 锁4术语) | **37.1** / 0.0 (WARN) | **2.7** / 0.0 (PASS) | `-34.4` (`Fact/Term-Lock PASS`) |
+| **GPT/Claude 破折号技术复盘** (`tech`, 锁4术语) | **55.0** / 0.0 (FAIL) | **3.7** / 0.0 (PASS) | `-51.3` (`Fact/Term-Lock PASS`) |
+| **WP:AISIGNS 英文学术体** (`academic`, 锁4术语) | **55.2** / 0.0 (FAIL) | **2.9** / 0.0 (PASS) | `-52.3` (`Fact/Term-Lock PASS`) |
 | **人类控制组：中文读书随笔** (`essay`) | — | **3.4** / 0.0 (PASS) | **零误杀** (`CV=0.417`) |
 | **人类控制组：英文工程评论** (`essay`) | — | **2.2** / 0.0 (PASS) | **零误杀** (`CV=0.503`) |
 

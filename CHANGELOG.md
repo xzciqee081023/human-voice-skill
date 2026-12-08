@@ -1,5 +1,13 @@
 # Changelog
 
+## v3.1.0 — 2026-12-08
+### 2025–2026 前沿模型盲区自训练校准（3 组真实语体回归样本）
+- **新增 3 组对照 Benchmark**（总计 12 组内置样本）：`zh_deepseek_essay`（DeepSeek 公众号降维打击体）、`en_stealth_tech`（GPT/Claude 高频破折号技术复盘）、`en_academic`（Wikipedia `WP:AISIGNS` 英文学术伪客观升华体）。
+- **`audit.py` 规则校准**（严格保持 2 组纯人类控制集零误杀）：
+  - 中文：补入 `降维打击 / 抢占用户心智 / 颗粒度 / 熵增 / 破局之道`、`说白了/说到底`、`背后折射出` 与 `不在于…而在于`（`min_hits=2` 容错）。
+  - 英文：补入 `Here's the catch / Let's unpack / The real kicker / sheds light on / quietly reshaping / offers valuable insights into / notably`、扩展 `isn't just about ... it's ...`、新增 `Trailing -ing inflation` 尾随意义升华检测，以及高密度 Em-Dash（`—`）滥用告警。
+- **校准成效**：3 组训练样本检出分分别从盲区 `13.8 / 9.9 / 33.7` 提升至 `37.1 / 55.0 / 55.2`，5-Pass 改写后降至 `2.7 / 3.7 / 2.9` 且 `Fact-Lock` 与 `Term-Lock` 100% 通过。
+
 ## v3.0.0 — 2026-12-08
 ### Auto-Loop 闭环改写、MCP/Action 原生入口与浏览器零安装工作台
 - **Auto-Loop 闭环自动改写**（`tools/auto_fixer.py` + `hv.py fix` + `POST /api/autofix`）：支持任意 OpenAI 兼容端点（DeepSeek/OpenAI/Ollama），自动执行「初检 → 改写 → 复检 → Critic 定向打回」闭环并保留 Best-of-N 最优版本，支持行级 Diff 展示。
