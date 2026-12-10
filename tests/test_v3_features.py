@@ -361,7 +361,7 @@ class TestV3HTTPServerEndpoints(unittest.TestCase):
     def test_health_card_and_autofix_validation(self) -> None:
         with self.opener.open(self.base_url + "/api/health", timeout=5) as resp:
             health = json.loads(resp.read().decode("utf-8"))
-            self.assertEqual(health["version"], "3.0.0")
+            self.assertEqual(health["version"], "3.2.0")
 
         before = (BENCH_DIR / "zh_workplace_before.md").read_text(encoding="utf-8")
         after = (BENCH_DIR / "zh_workplace_after.md").read_text(encoding="utf-8")

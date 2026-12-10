@@ -31,7 +31,7 @@ from tools.inspector_core import (  # noqa: E402
     inspect_with_annotations,
 )
 
-SERVER_INFO = {"name": "human-voice", "version": "3.0.0"}
+SERVER_INFO = {"name": "human-voice", "version": "3.2.0"}
 DEFAULT_PROTOCOL_VERSION = "2024-11-05"
 PRESET_ENUM = ["general", "tech", "essay", "workplace", "academic", "social"]
 

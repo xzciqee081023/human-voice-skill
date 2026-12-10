@@ -175,6 +175,8 @@ def _candidate_penalty(
     term_passed: bool,
     added_facts_count: int,
     target_score: float,
+    length_delta_pct: float = 0.0,
+    preset: str = "general",
 ) -> float:
     penalty = max(0.0, ai_score - target_score)
     penalty += max(0.0, over_score - 25.0) * 1.5
@@ -183,6 +185,8 @@ def _candidate_penalty(
     if not term_passed:
         penalty += 60.0
     penalty += added_facts_count * 12.0
+    if length_delta_pct < -50.0:
+        penalty += abs(length_delta_pct + 50.0) * 0.8
     return round(penalty, 2)
 
 
@@ -364,7 +368,8 @@ def auto_fix_text(
         fact_ok = bool(fl.get("passed", True))
         added_cnt = _count_added_facts(fl)
         term_ok = bool(cand_rep["term_lock"]["passed"])
-        penalty = _candidate_penalty(ai_s, over_s, fact_ok, term_ok, added_cnt, target_score)
+        len_delta = float(cand_cmp.get('length_delta_pct', 0.0))
+        penalty = _candidate_penalty(ai_s, over_s, fact_ok, term_ok, added_cnt, target_score, length_delta_pct=len_delta, preset=preset)
 
         is_better = penalty < best_penalty
         if is_better:
