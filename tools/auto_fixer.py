@@ -409,7 +409,8 @@ def auto_fix_text(
             "accepted_as_best": is_better,
         })
 
-        if gate_ok:
+        # A passing but rejected candidate cannot certify the text we return.
+        if gate_ok and is_better:
             passed_all = True
             break
 

@@ -13,7 +13,7 @@ if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
 from audit import analyze_text, check_term_lock, compute_fact_lock  # noqa: E402
-from text_utils import extract_prose_structure, split_sentences  # noqa: E402
+from text_utils import extract_fact_tokens, extract_prose_structure, split_sentences  # noqa: E402
 
 
 class TestV32ParserAndFactLock(unittest.TestCase):
@@ -46,6 +46,13 @@ class TestV32ParserAndFactLock(unittest.TestCase):
         rep = analyze_text(txt)
         self.assertTrue(rep["top_findings"])
         self.assertEqual(rep["top_findings"][0]["line"], 3)
+
+    def test_quantity_sign_cannot_consume_the_first_digit(self) -> None:
+        text = "420 ms, 110 ms, 10MB, 380万, 12s, -15ms, ±50ms, +30ms"
+        self.assertEqual(
+            extract_fact_tokens(text)["quantities"],
+            {"420ms", "110ms", "10mb", "380万", "12s", "-15ms", "±50ms", "30ms"},
+        )
 
     def test_fact_lock_catches_sign_unit_date_and_codeblock_mutations(self) -> None:
         # Sign flip
