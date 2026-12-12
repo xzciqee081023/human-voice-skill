@@ -474,6 +474,23 @@
       color: #065f46;
       font-weight: 700;
     }
+    @media (max-width: 640px) {
+      header { position: static; padding: 8px 12px; gap: 8px; }
+      .brand .sub { display: none; }
+      .tabs { max-width: 100%; }
+      .tab-btn { padding: 6px 8px; font-size: 12px; }
+      main { padding: 0 10px 16px; }
+      .grid-2, .compare-inputs { grid-template-columns: minmax(0, 1fr); }
+      .card, .field, .field select, .field input[type="text"].wide, .toolbar > * {
+        min-width: 0;
+        max-width: 100%;
+      }
+      .field { width: 100%; }
+      .field select, .field input[type="text"].wide { flex: 1; }
+      .card-header > div { flex-wrap: wrap; }
+      .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      pre.prompt-box { overflow-wrap: anywhere; }
+    }
   </style>
 </head>
 <body>
@@ -494,7 +511,7 @@
   <main>
     <div id="engine-banner" class="engine-banner">
       <span id="engine-banner-text">正在初始化浏览器本地 Python 引擎（Pyodide）...</span>
-      <span class="status-note">100% 本地运行 · 文本零上传</span>
+      <span class="status-note">体检和对比在浏览器内运行，自动改写会将文稿发送至所选模型。</span>
     </div>
 
     <!-- TAB 1: INSPECT & AUTO-FIX -->
@@ -590,7 +607,10 @@
 
           <div class="card-header" style="margin-top:10px;margin-bottom:4px;">
             <h3 class="card-title">一键复制精准 AI 修复指令</h3>
-            <button id="copy-prompt-btn" class="btn btn-primary" disabled>复制指令</button>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <button id="copy-prompt-btn" class="btn btn-primary" disabled>复制指令</button>
+              <button id="paste-rewrite-btn" class="btn" disabled>粘贴改稿复核</button>
+            </div>
           </div>
           <pre id="fix-prompt-preview" class="prompt-box">检验完成后，这里会自动生成基于真实病灶与锁定术语的外科修改 Prompt，可直接贴给任意大模型改写。</pre>
 
@@ -612,7 +632,7 @@
         <div class="card-header">
           <div>
             <h2 class="card-title">Auto-Loop 闭环自动改写（自带 Key / Ollama · 体检不达标自动打回重改）</h2>
-            <div class="status-note">配置仅保存在浏览器 localStorage；API 请求仅发往你填写的模型端点，保留 Best-of-N 最低风险版本。</div>
+            <div class="status-note">自动改写会将文稿和提示词发送给下方模型端点。页面仅记住地址和模型名，切换地址需重新填写 Key。</div>
           </div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;">
             <button class="btn provider-preset" data-base="https://api.deepseek.com/v1" data-model="deepseek-chat">DeepSeek</button>
@@ -627,8 +647,9 @@
             <input id="af-api-base" type="text" placeholder="https://api.deepseek.com/v1" />
           </div>
           <div class="autofix-field">
-            <label for="af-api-key">API Key（Ollama 可留空）</label>
+            <label for="af-api-key">API Key（临时使用，Ollama 可留空）</label>
             <input id="af-api-key" type="password" placeholder="sk-..." />
+            <button id="clear-legacy-key" class="btn" hidden>清除旧版保存在浏览器中的 Key</button>
           </div>
           <div class="autofix-field">
             <label for="af-model">模型名称</label>
@@ -827,7 +848,7 @@ jobs:
       const banner = document.getElementById("engine-banner");
       const bannerTxt = document.getElementById("engine-banner-text");
       banner.style.display = "flex";
-      bannerTxt.textContent = "正在加载浏览器本地 Python 运行时（Pyodide，首次约 3~6 秒）...";
+      bannerTxt.textContent = "首次加载 Python 引擎中，可先粘贴文稿…";
 
       pyodideReadyPromise = (async () => {
         try {
@@ -845,8 +866,12 @@ jobs:
           });
           bannerTxt.textContent = "正在同步 human-voice 单一数据源引擎到浏览器沙箱...";
           const manifest = await fetch("./py/manifest.json").then((r) => r.json());
-          for (const relPath of manifest.files || []) {
-            const content = await fetch("./py/" + relPath).then((r) => r.text());
+          const files = await Promise.all(manifest.files.map(async (relPath) => {
+            const response = await fetch("./py/" + relPath);
+            if (!response.ok) throw new Error(relPath + " HTTP " + response.status);
+            return [relPath, await response.text()];
+          }));
+          for (const [relPath, content] of files) {
             const fullPath = "/hv/" + relPath;
             const parts = fullPath.split("/").slice(0, -1);
             let cur = "";
@@ -879,8 +904,8 @@ from tools.auto_fixer import (
 def hv_py_benchmarks():
     return json.dumps({"benchmarks": list_benchmarks()}, ensure_ascii=False)
 
-def hv_py_benchmark(bench_id):
-    return json.dumps(load_benchmark(bench_id), ensure_ascii=False)
+def hv_py_benchmark(bench_id_json):
+    return json.dumps(load_benchmark(json.loads(bench_id_json)), ensure_ascii=False)
 
 def hv_py_inspect(payload_json):
     p = json.loads(payload_json)
@@ -943,7 +968,7 @@ def hv_py_af_helper(payload_json):
         penalty = af_candidate_penalty(
             float(rep["ai_risk_score"]), float(rep["over_humanization_score"]),
             bool(fl.get("passed", True)), bool(rep["term_lock"]["passed"]),
-            added_cnt, target_score
+            added_cnt, target_score, length_delta_pct=cmp_res["length_delta_pct"], preset=preset
         )
         critic = af_build_critic_feedback(
             candidate, insp, cmp_res, preset=preset, lock_terms=lock_terms, target_score=target_score
@@ -1061,7 +1086,7 @@ def hv_py_af_helper(payload_json):
           penalty: ev.penalty,
           accepted_as_best: isBetter,
         });
-        if (gateOk) { passedAll = true; break; }
+        if (gateOk && isBetter) { passedAll = true; break; }
       }
 
       return {
@@ -1141,7 +1166,7 @@ def hv_py_af_helper(payload_json):
 
     if (IS_STATIC_MODE) {
       const pill = document.getElementById("runtime-mode-pill");
-      pill.textContent = "Browser Pyodide · Zero Upload";
+      pill.textContent = "浏览器本地体检";
       pill.classList.add("static");
     }
 
@@ -1266,8 +1291,7 @@ def hv_py_af_helper(payload_json):
 
     document.getElementById("bench-select").addEventListener("change", (e) => loadAndInspectBenchmark(e.target.value));
 
-    document.getElementById("cmp-bench-select").addEventListener("change", async (e) => {
-      const id = e.target.value;
+    async function loadAndCompareBenchmark(id) {
       if (!id) return;
       const data = await ApiClient.getBenchmark(id);
       document.getElementById("cmp-before").value = data.before || "";
@@ -1275,7 +1299,9 @@ def hv_py_af_helper(payload_json):
       document.getElementById("cmp-preset").value = data.preset || "general";
       document.getElementById("cmp-lock-terms").value = data.lock_terms || "";
       await runCompare();
-    });
+    }
+
+    document.getElementById("cmp-bench-select").addEventListener("change", (e) => loadAndCompareBenchmark(e.target.value));
 
     document.getElementById("file-upload").addEventListener("change", (e) => {
       const file = e.target.files[0];
@@ -1395,11 +1421,33 @@ def hv_py_af_helper(payload_json):
 
       document.getElementById("fix-prompt-preview").textContent = data.fix_prompt || "";
       document.getElementById("copy-prompt-btn").disabled = false;
+      document.getElementById("paste-rewrite-btn").disabled = false;
       document.getElementById("export-md-btn").disabled = false;
       document.getElementById("gen-single-card-btn").disabled = false;
     }
 
     document.getElementById("run-inspect-btn").addEventListener("click", runInspect);
+
+    document.getElementById("paste-rewrite-btn").addEventListener("click", () => {
+      const source = document.getElementById("inspect-text").value;
+      if (!source.trim()) return;
+      const before = document.getElementById("cmp-before");
+      const after = document.getElementById("cmp-after");
+      if (source !== before.value) {
+        if ((before.value || after.value) && !confirm("对比页已有内容。要用当前原文替换并清空旧改稿吗？")) return;
+        before.value = source;
+        after.value = "";
+      }
+      document.getElementById("cmp-preset").value = document.getElementById("preset-select").value;
+      document.getElementById("cmp-lock-terms").value = document.getElementById("lock-terms-input").value;
+      document.getElementById("cmp-bench-select").value = "";
+      document.getElementById("cmp-result-card").style.display = "none";
+      document.getElementById("cmp-card-preview").style.display = "none";
+      document.getElementById("dl-cmp-svg-btn").disabled = true;
+      document.getElementById("dl-cmp-png-btn").disabled = true;
+      switchTab("compare");
+      after.focus();
+    });
 
     document.getElementById("copy-prompt-btn").addEventListener("click", async () => {
       if (!lastInspectResult) return;
@@ -1435,22 +1483,30 @@ def hv_py_af_helper(payload_json):
     // Auto-Fix localStorage & runner
     function loadSavedAfConfig() {
       document.getElementById("af-api-base").value = localStorage.getItem("hv_af_base") || "https://api.deepseek.com/v1";
-      document.getElementById("af-api-key").value = localStorage.getItem("hv_af_key") || "";
       document.getElementById("af-model").value = localStorage.getItem("hv_af_model") || "deepseek-chat";
     }
     function saveAfConfig() {
       localStorage.setItem("hv_af_base", document.getElementById("af-api-base").value);
-      localStorage.setItem("hv_af_key", document.getElementById("af-api-key").value);
       localStorage.setItem("hv_af_model", document.getElementById("af-model").value);
     }
     loadSavedAfConfig();
-    ["af-api-base", "af-api-key", "af-model"].forEach((id) => {
+    const clearLegacyKey = document.getElementById("clear-legacy-key");
+    clearLegacyKey.hidden = !localStorage.getItem("hv_af_key");
+    clearLegacyKey.addEventListener("click", () => {
+      localStorage.removeItem("hv_af_key");
+      clearLegacyKey.hidden = true;
+    });
+    const apiBaseField = document.getElementById("af-api-base");
+    const apiKeyField = document.getElementById("af-api-key");
+    apiBaseField.addEventListener("input", () => { apiKeyField.value = ""; });
+    ["af-api-base", "af-model"].forEach((id) => {
       document.getElementById(id).addEventListener("change", saveAfConfig);
     });
 
     document.querySelectorAll(".provider-preset").forEach((btn) => {
       btn.addEventListener("click", () => {
-        document.getElementById("af-api-base").value = btn.dataset.base;
+        if (apiBaseField.value !== btn.dataset.base) apiKeyField.value = "";
+        apiBaseField.value = btn.dataset.base;
         document.getElementById("af-model").value = btn.dataset.model;
         saveAfConfig();
       });
@@ -1632,13 +1688,15 @@ def hv_py_af_helper(payload_json):
       await loadBenchmarksList();
       const params = new URLSearchParams(window.location.search);
       const tabParam = params.get("tab");
-      if (tabParam) switchTab(tabParam);
+      const tab = ["inspect", "compare", "voice", "integrate"].includes(tabParam) ? tabParam : "inspect";
+      switchTab(tab);
       const demoId = params.get("demo");
-      if (demoId) {
-        const sel = document.getElementById("bench-select");
-        sel.value = demoId;
-        await loadAndInspectBenchmark(demoId);
-      }
+      if (!demoId || (tab !== "compare" && tab !== "inspect")) return;
+      const sel = document.getElementById(tab === "compare" ? "cmp-bench-select" : "bench-select");
+      sel.value = demoId;
+      if (!sel.value) return;
+      if (tab === "compare") await loadAndCompareBenchmark(demoId);
+      else await loadAndInspectBenchmark(demoId);
     })();
   </script>
 </body>
