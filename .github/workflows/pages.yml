@@ -23,7 +23,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Build zero-backend Pyodide bundle
-        run: python tools/build_pages.py --out _site
+        run: python tools/build_pages.py --out _site --bundle-pyodide
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:

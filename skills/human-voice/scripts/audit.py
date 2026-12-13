@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
 """
 audit.py — Quantified AI-Writing Diagnostic, Over-Humanization Guard,
-           Fact-Lock Diff, and Term-Lock Checker (Zero Dependencies, v3.2).
+           Fact-Lock Diff, and Term-Lock Checker (Zero Dependencies, v3.3).
 
-Evaluates prose across 5 core AI-risk dimensions (0-100, lower = more human):
-  1. lexical_cliche     (0.28)
-  2. syntax_template    (0.22)
-  3. rhythm_uniformity  (0.20)
-  4. structural_formula (0.16)
-  5. abstract_vagueness (0.14)
+Evaluates prose across 6 AI-risk dimensions (0-100, lower = more human) with preset-aware weights:
+  1. lexical_cliche     (default 0.24)
+  2. syntax_template    (default 0.18)
+  3. rhythm_uniformity  (default 0.17)
+  4. structural_formula (default 0.14)
+  5. abstract_vagueness (default 0.11)
+  6. emotional_flatness (default 0.16)
 
 Plus:
   - over_humanization_score (0-100): guards against try-hard / clickbait / greasy slang
@@ -47,13 +48,48 @@ if hasattr(sys.stderr, "reconfigure"):
     sys.stderr.reconfigure(encoding="utf-8", errors="replace")
 
 
-WEIGHTS = {
-    "lexical_cliche": 0.28,
-    "syntax_template": 0.22,
-    "rhythm_uniformity": 0.20,
-    "structural_formula": 0.16,
-    "abstract_vagueness": 0.14,
+WEIGHTS: dict[str, float] = {
+    "lexical_cliche": 0.24,
+    "syntax_template": 0.18,
+    "rhythm_uniformity": 0.17,
+    "structural_formula": 0.14,
+    "abstract_vagueness": 0.11,
+    "emotional_flatness": 0.16,
 }
+
+PRESET_WEIGHTS: dict[str, dict[str, float]] = {
+    "essay": dict(WEIGHTS),
+    "social": dict(WEIGHTS),
+    "general": dict(WEIGHTS),
+    "tech": {
+        "lexical_cliche": 0.26,
+        "syntax_template": 0.20,
+        "rhythm_uniformity": 0.19,
+        "structural_formula": 0.15,
+        "abstract_vagueness": 0.12,
+        "emotional_flatness": 0.08,
+    },
+    "workplace": {
+        "lexical_cliche": 0.26,
+        "syntax_template": 0.20,
+        "rhythm_uniformity": 0.19,
+        "structural_formula": 0.15,
+        "abstract_vagueness": 0.12,
+        "emotional_flatness": 0.08,
+    },
+    "academic": {
+        "lexical_cliche": 0.27,
+        "syntax_template": 0.21,
+        "rhythm_uniformity": 0.19,
+        "structural_formula": 0.16,
+        "abstract_vagueness": 0.13,
+        "emotional_flatness": 0.04,
+    },
+}
+
+
+def get_weights(preset: str = "general") -> dict[str, float]:
+    return dict(PRESET_WEIGHTS.get(preset, WEIGHTS))
 
 # L1 Chinese Clichés (word, severity weight)
 ZH_HIGH_CLICHES: list[tuple[str, float]] = [
@@ -396,6 +432,222 @@ EN_EMPTY_FLUFF_RE = re.compile(
     r"\b(?:ecosystem|synergy|framework|paradigm|potential|transformation|optimization|innovation|solution|strategy|efficiency|visibility|resilience|scalability)\b",
     re.IGNORECASE,
 )
+
+# L6 Emotion Authenticity & Affect Arc (v3.3)
+ZH_PERFORMATIVE_EMOTION_PATTERNS: list[tuple[str, re.Pattern[str], float]] = [
+    ("令人动容/震撼", re.compile(r"(?:令|让)人(?:动容|深思|唏嘘|震撼|感动不已|倍感欣慰|感慨万千|心疼不已)"), 2.2),
+    ("直击心灵/触动心弦", re.compile(r"直击心灵|触动心弦|击中内心|泛起涟漪|涌起一股暖流|心里一暖"), 2.3),
+    ("温暖而有力量", re.compile(r"温暖而有力量|温柔而坚定|内心深处|灵魂深处|传递温度|注入温暖|治愈人心"), 2.3),
+    ("唤起共鸣/情绪价值", re.compile(r"唤起共鸣|引发(?:强烈)?共鸣|满满的幸福感|情绪价值|热泪盈眶|满怀期待|痛并快乐着"), 2.1),
+    ("播种/照亮/温度", re.compile(r"埋下一颗(?:希望的)?种子|照亮前行的路|效率与温度之间|真实痛感|情感缺失的挑战"), 2.1),
+    ("冷冰冰/让人发凉", re.compile(r"冷冰冰的(?:解释|现实|数字)|(?:真正)?让人(?:发凉|脊背发凉|刺痛|心惊)的是"), 2.0),
+]
+
+EN_PERFORMATIVE_EMOTION_PATTERNS: list[tuple[str, re.Pattern[str], float]] = [
+    ("deeply moving / heartstrings", re.compile(r"\b(?:deeply|profoundly)\s+moving\b|\btugs?\s+at\s+the\s+heartstrings\b", re.I), 2.3),
+    ("strikes a chord / resonates", re.compile(r"\bstrikes?\s+a\s+(?:deep\s+)?chord\b|\bresonates?\s+(?:deeply|with\s+us)\b", re.I), 2.1),
+    ("poignant / bittersweet reminder", re.compile(r"\b(?:poignant|bittersweet)\s+reminder\b|\bspeaks?\s+to\s+the\s+human\s+spirit\b", re.I), 2.3),
+    ("heartfelt / fills with sense of", re.compile(r"\bheartfelt\s+tribute\b|\bfills?\s+(?:one|us|you)\s+with\s+(?:a\s+)?(?:profound\s+)?sense\s+of\b", re.I), 2.2),
+    ("warmth and hope / shared humanity", re.compile(r"\bwarmth\s+and\s+hope\b|\bquietly\s+devastating\b|\bshared\s+humanity\b|\buniversal\s+human\s+experience\b", re.I), 2.2),
+]
+
+ZH_FORCED_UPLIFT_RE = re.compile(
+    r"温暖前行|向阳而生|不负韶华|拥抱(?:未来|变化|希望|新技术)|星辰大海|微光"
+    r"|治愈(?:了)?(?:所有|一切|疲惫)|只要心怀希望|终将(?:迎来|绽放)|一起(?:前行|成长|奔赴)"
+    r"|让生活更有温度|找到属于自己的(?:光|方向|答案|路)|打动人心|温暖人心|守住独立思考的底线"
+)
+EN_FORCED_UPLIFT_RE = re.compile(
+    r"\bbrighter\s+future\b|\bbeacon\s+of\s+hope\b|\bembrace\s+the\s+journey\b|\bsilver\s+lining\b"
+    r"|\bstep\s+forward\s+with\s+(?:hope|confidence|clarity)\b"
+    r"|\bremind(?:s|ing)?\s+us\s+(?:all\s+)?(?:what\s+it\s+means\s+to\s+be\s+human|to\s+stay\s+hopeful)\b",
+    re.I,
+)
+
+ZH_EMBODIED_EMOTION_RE = re.compile(
+    r"笑出来|笑出声|发呆|叹气|叹了口气|愣了一下|愣住|一紧|鼻酸|发紧|出汗|手抖|睡不着|失眠"
+    r"|松了口气|犯嘀咕|憋着|皱眉|咬牙|眼红|心慌|心虚|反胃|发麻|抓狂|崩溃|哭笑不得|没忍住|忍不住"
+    r"|闷得慌|发胀|夹头|坐不住"
+)
+EN_EMBODIED_EMOTION_RE = re.compile(
+    r"\b(?:laughed|chuckled|sighed|froze|flinched|stared|groaned|winced|shrugged|cringed|grinned|muttered"
+    r"|stomach\s+dropped|heart\s+sank|couldn't\s+sleep|burned\s+out)\b",
+    re.I,
+)
+
+ZH_STANCE_FRICTION_RE = re.compile(
+    r"说实话|老实说|老实讲|后悔|懊恼|懒得|受不了|讨厌|嫌弃|庆幸|居然|偏偏|怪不得|没想到|差点"
+    r"|算了|罢了|其实我|我不太|我不喜欢|挺烦|好笑的是|丢人|亏得|白跑|没白走|拧巴|笨拙|傻事|倒霉"
+    r"|骂两句|吐槽|憋屈|心疼|舍不得|不甘心|尴尬|心累|嫌麻烦|硬着头皮|硬伤|逆向淘汰|架空|侥幸|较真"
+    r"|推诿|烧掉|差得很远|死磕|实在|偏心|责任在我|低估了|高估了|空等|吃掉"
+)
+EN_STANCE_FRICTION_RE = re.compile(
+    r"\b(?:honestly|frankly|annoyed|frustrated|embarrassed|weirdly|oddly|regretted|hated|dreaded"
+    r"|bugged\s+me|drove\s+me\s+crazy|caught\s+me\s+off\s+guard|to\s+my\s+surprise|couldn't\s+bring\s+myself"
+    r"|part\s+of\s+me|guilty|awkward|stubborn|relieved|disappointed|skeptical|doubtful|unfair|ridiculous"
+    r"|absurd|messy|hesitation|pressured|ugly|bother|telling\s+the\s+truth)\b",
+    re.I,
+)
+
+ZH_POS_AFFECT = (
+    "笑", "松了口气", "庆幸", "没白走", "舒服", "好在", "痛快", "踏实", "高兴", "开心",
+    "喜欢", "自在", "轻松", "欣慰", "暖", "希望", "美好", "顺利", "稳住",
+)
+ZH_NEG_AFFECT = (
+    "烦", "后悔", "闷", "胀", "痛", "累", "发呆", "叹气", "反胃", "焦虑", "崩溃",
+    "拧巴", "倒霉", "亏", "难受", "怕", "慌", "失望", "憋屈", "嫌", "骂", "硬伤",
+    "推诿", "侥幸", "失眠", "睡不着", "发凉", "刺痛",
+)
+EN_POS_AFFECT_RE = re.compile(
+    r"\b(?:laughed|chuckled|grinned|relieved|glad|liked|loved|enjoyed|calm|nice|good|truth|warm|hope|better)\b",
+    re.I,
+)
+EN_NEG_AFFECT_RE = re.compile(
+    r"\b(?:annoyed|frustrated|embarrassed|regretted|hated|dreaded|groaned|winced|cringed|broke|broken"
+    r"|messy|ugly|hesitation|pressured|afraid|worried|tired|burned\s+out|failed|hang|hung|pain|stuck)\b",
+    re.I,
+)
+
+
+def _score_emotion(
+    paragraphs: list[Any],
+    sentences: list[SentenceItem],
+    total_tokens: int,
+    preset: str = "general",
+) -> tuple[float, dict[int, list[str]], list[str], dict[str, Any]]:
+    """Score emotional authenticity (0=genuine/natural, 100=hollow/performative/flat)."""
+    if total_tokens == 0 or not sentences:
+        return 0.0, {}, [], {
+            "performative_hits": 0,
+            "forced_uplift": False,
+            "embodied_anchors": 0,
+            "stance_friction": 0,
+            "authentic_density_per_100_tok": 0.0,
+            "arc_range": 0.0,
+            "mean_intensity": 0.0,
+            "paragraph_arc": [],
+        }
+
+    per_sent: dict[int, list[str]] = {}
+    performative_hits = 0
+    performative_weight = 0.0
+
+    for idx, s in enumerate(sentences):
+        txt = s.text
+        hits: list[str] = []
+        for label, pat, w in ZH_PERFORMATIVE_EMOTION_PATTERNS:
+            if pat.search(txt):
+                performative_hits += 1
+                performative_weight += w
+                hits.append(f"标贴式伪抒情({label})")
+        for label, pat, w in EN_PERFORMATIVE_EMOTION_PATTERNS:
+            if pat.search(txt):
+                performative_hits += 1
+                performative_weight += w
+                hits.append(f"Performative emotion ({label})")
+        if hits:
+            per_sent[idx] = hits
+
+    full_text = "\n".join(s.text for s in sentences)
+    embodied_count = len(ZH_EMBODIED_EMOTION_RE.findall(full_text)) + len(EN_EMBODIED_EMOTION_RE.findall(full_text))
+    stance_count = len(ZH_STANCE_FRICTION_RE.findall(full_text)) + len(EN_STANCE_FRICTION_RE.findall(full_text))
+
+    forced_uplift = False
+    if len(sentences) >= 3:
+        tail_text = " ".join(s.text for s in sentences[-2:])
+        if ZH_FORCED_UPLIFT_RE.search(tail_text) or EN_FORCED_UPLIFT_RE.search(tail_text):
+            forced_uplift = True
+
+    # Build per-paragraph emotional arc
+    non_bullet_paras = [p for p in paragraphs if not p.is_bullet]
+    if not non_bullet_paras:
+        non_bullet_paras = list(paragraphs)
+
+    para_arc: list[dict[str, Any]] = []
+    for p_idx, p in enumerate(non_bullet_paras, start=1):
+        ptxt = p.text
+        pos_hits = sum(ptxt.count(w) for w in ZH_POS_AFFECT) + len(EN_POS_AFFECT_RE.findall(ptxt))
+        neg_hits = sum(ptxt.count(w) for w in ZH_NEG_AFFECT) + len(EN_NEG_AFFECT_RE.findall(ptxt))
+        p_emb = len(ZH_EMBODIED_EMOTION_RE.findall(ptxt)) + len(EN_EMBODIED_EMOTION_RE.findall(ptxt))
+        p_stance = len(ZH_STANCE_FRICTION_RE.findall(ptxt)) + len(EN_STANCE_FRICTION_RE.findall(ptxt))
+        p_perf = sum(1 for _, pat, _ in ZH_PERFORMATIVE_EMOTION_PATTERNS if pat.search(ptxt)) + sum(
+            1 for _, pat, _ in EN_PERFORMATIVE_EMOTION_PATTERNS if pat.search(ptxt)
+        )
+        raw_total = pos_hits + neg_hits + p_emb + p_stance
+        valence = 0.0 if raw_total == 0 else max(-1.0, min(1.0, (pos_hits - neg_hits) / max(raw_total, 2)))
+        scale = max(p.tokens / 60.0, 1.0)
+        intensity = min(1.0, (pos_hits + neg_hits + p_emb * 1.4 + p_stance * 1.2) / (3.2 * scale))
+        if p_perf > 0 and p_emb == 0 and p_stance == 0:
+            arc_label = "表演性抒情"
+        elif valence <= -0.25:
+            arc_label = "负向张力"
+        elif valence >= 0.25:
+            arc_label = "正向松弛"
+        elif intensity >= 0.22:
+            arc_label = "克制起伏"
+        else:
+            arc_label = "中性平直"
+        clean_snip = " ".join(ptxt.split())
+        snippet = clean_snip[:34] + ("…" if len(clean_snip) > 34 else "")
+        para_arc.append({
+            "paragraph": p_idx,
+            "line": p.line_no,
+            "valence": round(valence, 2),
+            "intensity": round(intensity, 2),
+            "label": arc_label,
+            "snippet": snippet,
+        })
+
+    valences = [item["valence"] for item in para_arc]
+    intensities = [item["intensity"] for item in para_arc]
+    arc_range = round((max(valences) - min(valences)) if len(valences) >= 2 else 0.0, 2)
+    mean_intensity = round((sum(intensities) / len(intensities)) if intensities else 0.0, 2)
+
+    per_100 = max(total_tokens / 100.0, 1.0)
+    authentic_density = (embodied_count * 1.6 + stance_count * 1.3 + mean_intensity * 1.2) / per_100
+
+    flags: list[str] = []
+    if performative_hits:
+        flags.append(f"标贴式伪抒情/情绪空喊 ({performative_hits} 处)")
+    if forced_uplift:
+        flags.append("强行正能量/鸡汤包饺子收尾")
+
+    if preset == "academic":
+        flatness_risk = 0.0
+    elif preset in ("tech", "workplace"):
+        if total_tokens >= 180 and embodied_count == 0 and stance_count == 0 and arc_range < 0.15 and mean_intensity < 0.08:
+            flatness_risk = 28.0
+        else:
+            flatness_risk = 0.0
+    else:
+        if total_tokens < 80:
+            flatness_risk = 6.0 if (embodied_count + stance_count) == 0 else 0.0
+        elif authentic_density >= 1.2:
+            flatness_risk = 4.0
+        elif authentic_density >= 0.6:
+            flatness_risk = 4.0 + ((1.2 - authentic_density) / 0.6) * 14.0
+        else:
+            flatness_risk = 18.0 + ((0.6 - authentic_density) / 0.6) * 30.0
+        if len(para_arc) >= 3 and arc_range < 0.2 and mean_intensity < 0.12 and (embodied_count + stance_count) <= 1:
+            flatness_risk += 10.0
+            flags.append("安全区情感扁平（缺乏具身细节与主观张力）")
+
+    perf_density = performative_weight / per_100
+    perf_penalty = min(65.0, perf_density * 18.0 + performative_hits * 11.0)
+    uplift_penalty = 22.0 if forced_uplift else 0.0
+
+    score = min(100.0, round(max(0.0, flatness_risk + perf_penalty + uplift_penalty), 1))
+    meta = {
+        "performative_hits": performative_hits,
+        "forced_uplift": forced_uplift,
+        "embodied_anchors": embodied_count,
+        "stance_friction": stance_count,
+        "authentic_density_per_100_tok": round(authentic_density, 2),
+        "arc_range": arc_range,
+        "mean_intensity": mean_intensity,
+        "paragraph_arc": para_arc,
+    }
+    return score, per_sent, flags, meta
+
 
 # Over-humanization / Clickbait / Greasy slang guards (v3.2 expanded for XHS & LinkedIn-bro)
 ZH_GREASY_MARKERS: list[tuple[str, float]] = [
@@ -944,6 +1196,8 @@ def _verdict_label(ai_score: float, over_score: float, term_lock_ok: bool = True
 def _suggest_fix(issues: list[str]) -> str:
     joined = " ".join(issues)
     tips: list[str] = []
+    if "标贴式伪抒情" in joined or "Performative emotion" in joined:
+        tips.append("删掉直接宣称感动/温暖的抽象情绪标签，改用具体动作、微表情或场景细节让读者自己感受")
     if "元叙事垫话" in joined or "贴标" in joined or "Gen-2 stealth" in joined:
         tips.append("砍掉段首预告、自报家门或二阶隐蔽铺垫，直接切入实质观点与具体事实")
     if "二阶专栏警句" in joined:
@@ -1005,6 +1259,7 @@ def analyze_text(
     paragraphs, sentences, _ = extract_prose_structure(text)
     total_tokens = sum(s.tokens for s in sentences)
     term_lock = check_term_lock(text, lock_terms or [])
+    weights = get_weights(preset)
 
     if total_tokens == 0:
         return {
@@ -1016,7 +1271,8 @@ def analyze_text(
             "ai_risk_score": 0.0,
             "over_humanization_score": 0.0,
             "verdict": "PASS (Empty/No prose)" if term_lock["passed"] else "FAIL (Term-Lock violation)",
-            "dimensions": {k: 0.0 for k in WEIGHTS},
+            "dimensions": {k: 0.0 for k in weights},
+            "dimension_weights": weights,
             "rhythm": {
                 "avg_sentence_tokens": 0.0,
                 "std_sentence_tokens": 0.0,
@@ -1025,7 +1281,18 @@ def analyze_text(
                 "paragraph_cv": 0.0,
             },
             "grounding": {"anchor_density_per_100_tok": 0.0, "fluff_density_per_100_tok": 0.0},
+            "emotion": {
+                "performative_hits": 0,
+                "forced_uplift": False,
+                "embodied_anchors": 0,
+                "stance_friction": 0,
+                "authentic_density_per_100_tok": 0.0,
+                "arc_range": 0.0,
+                "mean_intensity": 0.0,
+                "paragraph_arc": [],
+            },
             "structure_flags": [],
+            "emotion_flags": [],
             "over_humanization_flags": [],
             "term_lock": term_lock,
             "top_findings": [],
@@ -1039,6 +1306,7 @@ def analyze_text(
         text, paragraphs, sentences, total_tokens, cv_hacked=bool(rhy_meta.get("cv_hacked"))
     )
     vag_score, vag_meta = _score_vagueness(sentences, total_tokens, preset)
+    emo_score, emo_hits, emo_flags, emo_meta = _score_emotion(paragraphs, sentences, total_tokens, preset=preset)
     over_score, over_flags = _score_over_humanization(text, sentences, total_tokens, preset)
 
     dims = {
@@ -1047,8 +1315,9 @@ def analyze_text(
         "rhythm_uniformity": rhy_score,
         "structural_formula": str_score,
         "abstract_vagueness": vag_score,
+        "emotional_flatness": emo_score,
     }
-    base_total = sum(dims[k] * WEIGHTS[k] for k in WEIGHTS)
+    base_total = sum(dims[k] * weights[k] for k in weights)
 
     # Gen-2 smooth-stealth synergy: catch prose that has zero concrete grounding AND uniform rhythm
     # (even if it dodges Gen-1 banned words), without penalizing concrete human prose.
@@ -1064,7 +1333,7 @@ def analyze_text(
     sentence_issues: dict[int, list[str]] = {}
     findings: list[SentenceFinding] = []
     for idx, s in enumerate(sentences):
-        issues = lex_hits.get(idx, []) + syn_hits.get(idx, [])
+        issues = lex_hits.get(idx, []) + syn_hits.get(idx, []) + emo_hits.get(idx, [])
         if not issues:
             continue
         sentence_issues[idx] = issues
@@ -1075,7 +1344,7 @@ def analyze_text(
                 if any(
                     k in i
                     for i in issues
-                    for k in ("套话词", "模板", "cliché", "通稿", "专栏警句", "元叙事", "Gen-2 stealth")
+                    for k in ("套话词", "模板", "cliché", "通稿", "专栏警句", "元叙事", "Gen-2 stealth", "标贴式伪抒情", "Performative emotion")
                 )
                 else 0.0
             ),
@@ -1103,9 +1372,12 @@ def analyze_text(
         "over_humanization_score": over_score,
         "verdict": _verdict_label(total_score, over_score, term_lock["passed"]),
         "dimensions": dims,
+        "dimension_weights": weights,
         "rhythm": rhy_meta,
         "grounding": vag_meta,
+        "emotion": emo_meta,
         "structure_flags": str_flags,
+        "emotion_flags": emo_flags,
         "over_humanization_flags": over_flags,
         "term_lock": term_lock,
         "top_findings": [asdict(f) for f in selected_findings],
@@ -1225,6 +1497,7 @@ def compare_reports(
 
 
 def _format_single_report(rep: dict[str, Any]) -> str:
+    weights = rep.get("dimension_weights") or get_weights(str(rep.get("preset", "general")))
     lines = [
         f"=== Human-Voice Audit ({rep['language'].upper()} | preset={rep['preset']}) ===",
         f"AI Risk Score       : {rep['ai_risk_score']} / 100  ->  {rep['verdict']}",
@@ -1232,16 +1505,22 @@ def _format_single_report(rep: dict[str, Any]) -> str:
         f"Size & Rhythm       : {rep['total_tokens']} tokens | {rep['sentence_count']} sentences | avg={rep['rhythm']['avg_sentence_tokens']} | CV={rep['rhythm']['cv']}",
         "",
         "Dimensions (0=human, 100=heavy AI):",
-        f"  - lexical_cliche     (28%): {rep['dimensions']['lexical_cliche']}",
-        f"  - syntax_template    (22%): {rep['dimensions']['syntax_template']}",
-        f"  - rhythm_uniformity  (20%): {rep['dimensions']['rhythm_uniformity']}",
-        f"  - structural_formula (16%): {rep['dimensions']['structural_formula']}",
-        f"  - abstract_vagueness (14%): {rep['dimensions']['abstract_vagueness']}",
+        f"  - lexical_cliche     ({int(round(weights['lexical_cliche'] * 100)):>2d}%): {rep['dimensions']['lexical_cliche']}",
+        f"  - syntax_template    ({int(round(weights['syntax_template'] * 100)):>2d}%): {rep['dimensions']['syntax_template']}",
+        f"  - rhythm_uniformity  ({int(round(weights['rhythm_uniformity'] * 100)):>2d}%): {rep['dimensions']['rhythm_uniformity']}",
+        f"  - structural_formula ({int(round(weights['structural_formula'] * 100)):>2d}%): {rep['dimensions']['structural_formula']}",
+        f"  - abstract_vagueness ({int(round(weights['abstract_vagueness'] * 100)):>2d}%): {rep['dimensions']['abstract_vagueness']}",
+        f"  - emotional_flatness ({int(round(weights['emotional_flatness'] * 100)):>2d}%): {rep['dimensions']['emotional_flatness']}",
     ]
     if rep["structure_flags"]:
         lines.append("")
         lines.append("Structure Flags:")
         for fl in rep["structure_flags"]:
+            lines.append(f"  * {fl}")
+    if rep.get("emotion_flags"):
+        lines.append("")
+        lines.append("Emotion Flags:")
+        for fl in rep["emotion_flags"]:
             lines.append(f"  * {fl}")
     if rep["over_humanization_flags"]:
         lines.append("")

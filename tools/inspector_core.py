@@ -6,6 +6,7 @@ comparison, Voice DNA wrapper, and safe benchmark loader.
 
 from __future__ import annotations
 
+import difflib
 from pathlib import Path
 import re
 import sys
@@ -28,8 +29,10 @@ from audit import (  # noqa: E402
     _suggest_fix,
     analyze_text,
     compare_reports,
+    get_weights,
 )
 from text_utils import extract_prose_structure  # noqa: E402
+from tools.discourse_audit import analyze_discourse, render_discourse_markdown  # noqa: E402
 from voice_extract import extract_voice_profile, render_profile_markdown  # noqa: E402
 
 
@@ -182,10 +185,86 @@ def _classify_severity(issues: list[str]) -> str:
         "感叹号",
         "设问自答",
         "语域割裂",
+        "标贴式伪抒情",
+        "Performative emotion",
     )
     if len(issues) >= 2 or any(k in item for item in issues for k in high_keywords):
         return "high"
     return "mid"
+
+
+SIMPLE_PRESET_LABELS = {
+    "essay": "深度长文/观点文章",
+    "tech": "技术博客/复盘",
+    "workplace": "职场汇报/邮件",
+    "academic": "学术论文",
+    "social": "社媒分享",
+    "general": "自然平实的文章",
+}
+
+
+def build_simple_fix_prompt(
+    report: dict[str, Any],
+    raw_text: str,
+    preset: str = "general",
+    lock_terms: list[str] | None = None,
+    annotated_sentences: list[dict[str, Any]] | None = None,
+    discourse: dict[str, Any] | None = None,
+) -> str:
+    """Build a plain-language rewrite prompt usable by any general AI chat."""
+    terms = lock_terms or []
+    preset_name = SIMPLE_PRESET_LABELS.get(preset, SIMPLE_PRESET_LABELS["general"])
+
+    lines: list[str] = [
+        f"请帮我润色下面这篇【{preset_name}】，目标是去掉生硬的“AI 味/套话”，让它读起来像真人自然表达，不要端着也不要油腻夸张。",
+        "",
+        "重点修改方向：",
+    ]
+
+    bullet_count = 0
+    if discourse:
+        for f in (discourse.get("findings") or [])[:3]:
+            lines.append(f"- [第{f['paragraph_index']}段] {f['issue']}（建议：{f['suggestion']}）")
+            bullet_count += 1
+
+    hotspots: list[dict[str, Any]] = []
+    if annotated_sentences:
+        hotspots = [s for s in annotated_sentences if s.get("issues")]
+        hotspots.sort(key=lambda s: (0 if s.get("severity") == "high" else 1, -len(s.get("issues") or [])))
+    for item in hotspots[:4]:
+        snippet = item["text"].strip().replace("\n", " ")
+        if len(snippet) > 36:
+            snippet = snippet[:36] + "…"
+        lines.append(f"- 「{snippet}」——{item['suggestion']}")
+        bullet_count += 1
+
+    emo_score = float((report.get("dimensions") or {}).get("emotional_flatness", 0.0))
+    if report.get("over_humanization_flags") or report.get("emotion_flags") or emo_score >= 35.0:
+        lines.append("- 注意克制情绪表达：删掉刻意煽情、网络热梗或硬拔高的口号总结，用具体细节代替。")
+        bullet_count += 1
+
+    if bullet_count == 0:
+        lines.append("- 整体已较自然，仅做轻微顺句润色即可。")
+
+    d_strengths = (discourse or {}).get("strengths") or []
+    if d_strengths:
+        lines.append("")
+        lines.append("写得好的地方请保留：")
+        for s in d_strengths[:2]:
+            lines.append(f"- [第{s['paragraph_index']}段] {s['highlight']}（{s['keep_advice']}）")
+
+    lock_hint = f"（如：{'、'.join(terms)}）" if terms else ""
+    lines.extend([
+        "",
+        "注意事项：",
+        f"1. 原文里的数字、时间、人名、结论与专业名词{lock_hint}必须保持不变，不要编造新数据或新事例；",
+        "2. 没问题的自然句子尽量少改；",
+        "3. 请直接输出改写后的完整正文，不需要解释修改过程。",
+        "",
+        "待修改原文：",
+        raw_text.strip(),
+    ])
+    return "\n".join(lines)
 
 
 def build_fix_prompt(
@@ -194,6 +273,7 @@ def build_fix_prompt(
     preset: str = "general",
     lock_terms: list[str] | None = None,
     annotated_sentences: list[dict[str, Any]] | None = None,
+    discourse: dict[str, Any] | None = None,
 ) -> str:
     """Build a surgical, copy-ready rewrite prompt from real diagnostic findings."""
     terms = lock_terms or []
@@ -223,6 +303,14 @@ def build_fix_prompt(
         for fl in report["over_humanization_flags"]:
             lines.append(f"- {fl}")
 
+    emo_score = float((report.get("dimensions") or {}).get("emotional_flatness", 0.0))
+    if report.get("emotion_flags") or emo_score >= 35.0:
+        lines.append("")
+        lines.append("### 情感真实度修复要求（去伪抒情与安全区扁平）")
+        for fl in report.get("emotion_flags") or []:
+            lines.append(f"- {fl}")
+        lines.append("- 删掉空喊感动/温暖/震撼的抽象情绪标签，也不要强行用正能量鸡汤收尾；改为具身细节、微动作或克制的真实主观判断。")
+
     # Pick up to 8 highest-severity sentence hotspots
     hotspots: list[dict[str, Any]] = []
     if annotated_sentences:
@@ -235,6 +323,25 @@ def build_fix_prompt(
             lines.append(f"- [第{item['line']}行] {item['text']}")
             lines.append(f"  - 问题：{'；'.join(item['issues'])}")
             lines.append(f"  - 改法：{item['suggestion']}")
+
+    if discourse:
+        d_findings = discourse.get("findings") or []
+        d_strengths = discourse.get("strengths") or []
+        if d_findings:
+            lines.append("")
+            lines.append("### 篇章结构优化重点（按段落定位）")
+            for f in d_findings[:5]:
+                lines.append(
+                    f"- [第{f['paragraph_index']}段 L{f['line_start']}-L{f['line_end']}] {f['issue']}。"
+                    f"依据：{f['rationale']} 改法：{f['suggestion']}"
+                )
+        if d_strengths:
+            lines.append("")
+            lines.append("### 篇章优点保留清单（改写时切勿破坏）")
+            for s in d_strengths[:3]:
+                lines.append(
+                    f"- [第{s['paragraph_index']}段 L{s['line_start']}-L{s['line_end']}] {s['highlight']} -> {s['keep_advice']}"
+                )
 
     lines.extend([
         "",
@@ -307,26 +414,43 @@ def inspect_with_annotations(
             }
         )
 
+    discourse = analyze_discourse(text, lang=lang, preset=preset)
     fix_prompt = build_fix_prompt(
         report,
         text,
         preset=preset,
         lock_terms=terms,
         annotated_sentences=flat_sentences,
+        discourse=discourse,
     )
-    report_md = render_markdown_report(report, flat_sentences)
+    simple_fix_prompt = build_simple_fix_prompt(
+        report,
+        text,
+        preset=preset,
+        lock_terms=terms,
+        annotated_sentences=flat_sentences,
+        discourse=discourse,
+    )
+    report_md = render_markdown_report(report, flat_sentences, discourse=discourse)
 
     return {
         "report": report,
+        "discourse": discourse,
         "paragraphs": annotated_paragraphs,
         "sentences": flat_sentences,
         "fix_prompt": fix_prompt,
+        "simple_fix_prompt": simple_fix_prompt,
         "report_markdown": report_md,
     }
 
 
-def render_markdown_report(report: dict[str, Any], annotated_sentences: list[dict[str, Any]] | None = None) -> str:
+def render_markdown_report(
+    report: dict[str, Any],
+    annotated_sentences: list[dict[str, Any]] | None = None,
+    discourse: dict[str, Any] | None = None,
+) -> str:
     dims = report["dimensions"]
+    weights = report.get("dimension_weights") or get_weights(str(report.get("preset", "general")))
     rhy = report["rhythm"]
     lines = [
         f"# Human-Voice 文本检验报告（preset: `{report['preset']}` | lang: `{report['language']}`）",
@@ -336,17 +460,23 @@ def render_markdown_report(report: dict[str, Any], annotated_sentences: list[dic
         f"- **油腻/过度拟人分**：`{report['over_humanization_score']} / 100`（`<= 25` 正常）",
         f"- **篇幅与节奏**：`{report['total_tokens']}` tokens | `{report['sentence_count']}` 句 | 均长 `{rhy['avg_sentence_tokens']}` | 句长 CV `{rhy['cv']}`",
         "",
-        "## 五维评分明细",
-        f"- 词汇套话 (`lexical_cliche`, 28%)：`{dims['lexical_cliche']}`",
-        f"- 句式模板 (`syntax_template`, 22%)：`{dims['syntax_template']}`",
-        f"- 节奏均质 (`rhythm_uniformity`, 20%)：`{dims['rhythm_uniformity']}`",
-        f"- 结构八股 (`structural_formula`, 16%)：`{dims['structural_formula']}`",
-        f"- 空心抽象 (`abstract_vagueness`, 14%)：`{dims['abstract_vagueness']}`",
+        "## 六维评分明细",
+        f"- 词汇套话 (`lexical_cliche`, {int(round(weights['lexical_cliche'] * 100))}% )：`{dims['lexical_cliche']}`",
+        f"- 句式模板 (`syntax_template`, {int(round(weights['syntax_template'] * 100))}% )：`{dims['syntax_template']}`",
+        f"- 节奏均质 (`rhythm_uniformity`, {int(round(weights['rhythm_uniformity'] * 100))}% )：`{dims['rhythm_uniformity']}`",
+        f"- 结构八股 (`structural_formula`, {int(round(weights['structural_formula'] * 100))}% )：`{dims['structural_formula']}`",
+        f"- 空心抽象 (`abstract_vagueness`, {int(round(weights['abstract_vagueness'] * 100))}% )：`{dims['abstract_vagueness']}`",
+        f"- 情感真实度风险 (`emotional_flatness`, {int(round(weights['emotional_flatness'] * 100))}% )：`{dims.get('emotional_flatness', 0.0)}`",
     ]
     if report.get("structure_flags"):
         lines.append("")
         lines.append("## 结构告警")
         for fl in report["structure_flags"]:
+            lines.append(f"- {fl}")
+    if report.get("emotion_flags"):
+        lines.append("")
+        lines.append("## 情感真实度告警")
+        for fl in report["emotion_flags"]:
             lines.append(f"- {fl}")
     if report.get("over_humanization_flags"):
         lines.append("")
@@ -362,7 +492,32 @@ def render_markdown_report(report: dict[str, Any], annotated_sentences: list[dic
             lines.append(f"- **[L{item['line']}][{item['severity']}]** {'；'.join(item['issues'])}")
             lines.append(f"  - 原句：{item['text']}")
             lines.append(f"  - 建议：{item['suggestion']}")
+    if discourse:
+        lines.append("")
+        lines.append(render_discourse_markdown(discourse))
     return "\n".join(lines)
+
+
+def compute_line_diff(before_text: str, after_text: str) -> list[dict[str, str]]:
+    """Produce a line-by-line diff suitable for CLI/Web rendering."""
+    b_lines = before_text.splitlines()
+    a_lines = after_text.splitlines()
+    matcher = difflib.SequenceMatcher(None, b_lines, a_lines)
+    diff: list[dict[str, str]] = []
+    for tag, i1, i2, j1, j2 in matcher.get_opcodes():
+        if tag == "equal":
+            for line in b_lines[i1:i2]:
+                diff.append({"type": "equal", "text": line})
+        elif tag in ("replace", "delete"):
+            for line in b_lines[i1:i2]:
+                diff.append({"type": "delete", "text": line})
+            if tag == "replace":
+                for line in a_lines[j1:j2]:
+                    diff.append({"type": "insert", "text": line})
+        elif tag == "insert":
+            for line in a_lines[j1:j2]:
+                diff.append({"type": "insert", "text": line})
+    return diff
 
 
 def compare_with_report(
@@ -371,13 +526,20 @@ def compare_with_report(
     preset: str = "general",
     lang: str = "auto",
     lock_terms: str | list[str] | None = None,
+    include_details: bool = False,
 ) -> dict[str, Any]:
     terms = normalize_lock_terms(lock_terms)
     b_rep = analyze_text(before_text, lang=lang, preset=preset, top_n=0, lock_terms=terms)
     a_rep = analyze_text(after_text, lang=lang, preset=preset, top_n=0, lock_terms=terms)
     b_rep.pop("sentence_issues", None)
     a_rep.pop("sentence_issues", None)
-    return compare_reports(b_rep, a_rep, before_text=before_text, after_text=after_text)
+    cmp_res = compare_reports(b_rep, a_rep, before_text=before_text, after_text=after_text)
+    if include_details:
+        cmp_res["after_inspection"] = inspect_with_annotations(
+            after_text, preset=preset, lang=lang, lock_terms=terms
+        )
+        cmp_res["diff"] = compute_line_diff(before_text, after_text)
+    return cmp_res
 
 
 def extract_voice_dna(samples: list[str], name: str = "My Voice") -> dict[str, Any]:

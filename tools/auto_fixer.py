@@ -15,7 +15,6 @@ Workflow:
 
 from __future__ import annotations
 
-import difflib
 import json
 import os
 from pathlib import Path
@@ -34,6 +33,7 @@ if str(REPO_ROOT) not in sys.path:
 from tools.inspector_core import (  # noqa: E402
     build_fix_prompt,
     compare_with_report,
+    compute_line_diff,
     inspect_with_annotations,
     normalize_lock_terms,
 )
@@ -139,28 +139,6 @@ def call_openai_compatible(
     return strip_code_fence(content)
 
 
-def compute_line_diff(before_text: str, after_text: str) -> list[dict[str, str]]:
-    """Produce a line-by-line diff suitable for CLI/Web rendering."""
-    b_lines = before_text.splitlines()
-    a_lines = after_text.splitlines()
-    matcher = difflib.SequenceMatcher(None, b_lines, a_lines)
-    diff: list[dict[str, str]] = []
-    for tag, i1, i2, j1, j2 in matcher.get_opcodes():
-        if tag == "equal":
-            for line in b_lines[i1:i2]:
-                diff.append({"type": "equal", "text": line})
-        elif tag in ("replace", "delete"):
-            for line in b_lines[i1:i2]:
-                diff.append({"type": "delete", "text": line})
-            if tag == "replace":
-                for line in a_lines[j1:j2]:
-                    diff.append({"type": "insert", "text": line})
-        elif tag == "insert":
-            for line in a_lines[j1:j2]:
-                diff.append({"type": "insert", "text": line})
-    return diff
-
-
 def _count_added_facts(fact_lock: dict[str, Any] | None) -> int:
     if not fact_lock:
         return 0
@@ -238,6 +216,9 @@ def build_critic_feedback(
 
     if rep.get("structure_flags"):
         lines.append("- **打散残留结构八股**：" + "；".join(rep["structure_flags"]))
+
+    if rep.get("emotion_flags"):
+        lines.append("- **修复情感真实度/去伪抒情**：" + "；".join(rep["emotion_flags"]))
 
     hotspots = [s for s in inspection.get("sentences", []) if s.get("issues")]
     hotspots.sort(key=lambda s: (0 if s.get("severity") == "high" else 1, -len(s.get("issues", []))))
@@ -426,4 +407,148 @@ def auto_fix_text(
         "comparison": best_cmp,
         "final_inspection": best_insp,
         "diff": compute_line_diff(text, best_text),
+    }
+
+
+EMOTION_REVIEW_SYSTEM_PROMPT = (
+    "You are a discerning literary and non-fiction editor evaluating emotional authenticity in prose. "
+    "Distinguish genuine embodied emotion, subtext, vulnerability, and restrained stance from AI-generated "
+    "performative sentimentality, safe middle-ground flatness, or forced uplifting endings. "
+    "Always reply in concise Chinese as a single valid JSON object matching the requested schema, with no extra markdown."
+)
+
+
+def build_emotion_review_prompt(text: str, report: dict[str, Any], preset: str = "general") -> str:
+    """Build a concise prompt asking an LLM for nuanced emotional authenticity review."""
+    emo = report.get("emotion") or {}
+    emo_score = float((report.get("dimensions") or {}).get("emotional_flatness", 0.0))
+    flags = "；".join(report.get("emotion_flags") or []) or "无明显规则层情感告警"
+    return (
+        f"请以资深编辑视角，对下面这篇【{preset}】文稿做「深层情感与共情真实度」评审。\n"
+        f"本地量化参考：情感风险分={emo_score}/100（越低越真），具身锚点={emo.get('embodied_anchors', 0)}，"
+        f"主观张力={emo.get('stance_friction', 0)}，情绪弧线波动={emo.get('arc_range', 0.0)}，本地标记={flags}。\n\n"
+        "重点考察四点：\n"
+        "1. 情感是否真正落地到具体动作/感官/细节（Show），还是停留在宣称感动、温暖、震撼（Tell）；\n"
+        "2. 态度与情绪是否存在真实的心理摩擦、犹豫或克制锋芒，还是端水四平八稳；\n"
+        "3. 段落之间是否有真实的情绪推进弧线，结尾是否强行正能量升华；\n"
+        "4. 给出 2-3 条可立即动笔的具体修改建议（不改事实、不编故事）。\n\n"
+        "请严格输出一个 JSON 对象，字段如下：\n"
+        '{\n'
+        '  "authenticity_score": 0到100的整数（越高代表情感越真实有血肉）,\n'
+        '  "dominant_tone": "用4-12个中文字概括全文情绪基调",\n'
+        '  "summary": "2句以内直指核心的总体情感诊断",\n'
+        '  "authentic_moments": ["真正打动人或有真实呼吸感的句子/细节（没有可留空数组）"],\n'
+        '  "hollow_moments": ["偏假、空喊抒情或强行端水/升华的地方及原因"],\n'
+        '  "rewrite_advice": ["具体可落地的改法建议"]\n'
+        '}\n\n'
+        "待评审文稿：\n"
+        "```markdown\n"
+        f"{text.strip()}\n"
+        "```"
+    )
+
+
+def parse_emotion_review_json(raw_text: str) -> dict[str, Any]:
+    """Extract structured emotion review JSON with graceful fallback on noisy LLM output."""
+    cleaned = strip_code_fence(raw_text or "")
+    parsed: dict[str, Any] | None = None
+    try:
+        obj = json.loads(cleaned)
+        if isinstance(obj, dict):
+            parsed = obj
+    except json.JSONDecodeError:
+        m = re.search(r"\{.*\}", cleaned, re.DOTALL)
+        if m:
+            try:
+                obj = json.loads(m.group(0))
+                if isinstance(obj, dict):
+                    parsed = obj
+            except json.JSONDecodeError:
+                parsed = None
+
+    if parsed is None:
+        return {
+            "authenticity_score": 50,
+            "dominant_tone": "待人工复核",
+            "summary": cleaned[:300] if cleaned else "模型未返回有效点评。",
+            "authentic_moments": [],
+            "hollow_moments": [],
+            "rewrite_advice": [],
+        }
+
+    try:
+        auth_score = max(0, min(100, int(round(float(parsed.get("authenticity_score", 50))))))
+    except (TypeError, ValueError):
+        auth_score = 50
+
+    def _as_str_list(val: Any) -> list[str]:
+        if not isinstance(val, list):
+            return []
+        out: list[str] = []
+        for item in val:
+            if isinstance(item, dict):
+                parts = [f"{v}" for v in item.values() if v]
+                if parts:
+                    out.append(" — ".join(parts))
+            elif item is not None and str(item).strip():
+                out.append(str(item).strip())
+        return out
+
+    return {
+        "authenticity_score": auth_score,
+        "dominant_tone": str(parsed.get("dominant_tone") or "未知基调").strip(),
+        "summary": str(parsed.get("summary") or "").strip(),
+        "authentic_moments": _as_str_list(parsed.get("authentic_moments")),
+        "hollow_moments": _as_str_list(parsed.get("hollow_moments")),
+        "rewrite_advice": _as_str_list(parsed.get("rewrite_advice")),
+    }
+
+
+def review_emotion_with_llm(
+    text: str,
+    *,
+    preset: str = "general",
+    lang: str = "auto",
+    llm_callable: LLMCallable | None = None,
+    api_base: str = "",
+    api_key: str = "",
+    model: str = "",
+    temperature: float = 0.3,
+    timeout: float = 90.0,
+) -> dict[str, Any]:
+    """Run local emotion audit + optional LLM deep empathy & subtext review."""
+    if not isinstance(text, str) or not text.strip():
+        raise ValueError("Input text must be a non-empty string.")
+
+    insp = inspect_with_annotations(text, preset=preset, lang=lang)
+    rep = insp["report"]
+    user_prompt = build_emotion_review_prompt(text, rep, preset=preset)
+
+    if llm_callable is None:
+        resolved_base = (api_base or os.environ.get("HV_API_BASE") or os.environ.get("OPENAI_BASE_URL") or "").strip()
+        resolved_key = (api_key or os.environ.get("HV_API_KEY") or os.environ.get("OPENAI_API_KEY") or "").strip()
+        resolved_model = (model or os.environ.get("HV_MODEL") or os.environ.get("OPENAI_MODEL") or "deepseek-chat").strip()
+        raw_out = call_openai_compatible(
+            [
+                {"role": "system", "content": EMOTION_REVIEW_SYSTEM_PROMPT},
+                {"role": "user", "content": user_prompt},
+            ],
+            api_base=resolved_base,
+            api_key=resolved_key,
+            model=resolved_model,
+            temperature=temperature,
+            timeout=timeout,
+        )
+    else:
+        raw_out = llm_callable([
+            {"role": "system", "content": EMOTION_REVIEW_SYSTEM_PROMPT},
+            {"role": "user", "content": user_prompt},
+        ])
+
+    review = parse_emotion_review_json(raw_out)
+    return {
+        "local_emotion_risk": float((rep.get("dimensions") or {}).get("emotional_flatness", 0.0)),
+        "local_emotion": rep.get("emotion") or {},
+        "local_emotion_flags": rep.get("emotion_flags") or [],
+        "review": review,
     }

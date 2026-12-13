@@ -2,7 +2,10 @@
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#2457f5" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="Human-Voice" />
   <title>Human-Voice Inspector — 文本 AI 味量化诊断与修复工作台</title>
   <!-- __HV_STATIC_BOOTSTRAP__ -->
   <style>
@@ -474,20 +477,245 @@
       color: #065f46;
       font-weight: 700;
     }
+    .emo-arc-wrap {
+      margin: 12px 0;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: #fafcff;
+    }
+    .emo-arc-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12.5px;
+      margin-bottom: 8px;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .emo-arc-bars {
+      display: flex;
+      align-items: flex-end;
+      gap: 6px;
+      min-height: 56px;
+      padding: 6px 4px 2px;
+      overflow-x: auto;
+    }
+    .emo-arc-col {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-width: 34px;
+      flex: 1;
+      max-width: 68px;
+      gap: 3px;
+    }
+    .emo-arc-bar {
+      width: 100%;
+      border-radius: 4px 4px 2px 2px;
+      min-height: 8px;
+      transition: height 0.2s;
+    }
+    .emo-arc-bar.neg { background: #ef4444; }
+    .emo-arc-bar.pos { background: #10b981; }
+    .emo-arc-bar.ctrl { background: #3b82f6; }
+    .emo-arc-bar.perf { background: #f59e0b; }
+    .emo-arc-bar.flat { background: #cbd5e1; }
+    .emo-arc-lbl {
+      font-size: 10.5px;
+      color: var(--muted);
+      font-family: var(--mono);
+      white-space: nowrap;
+    }
+    .emo-llm-box {
+      margin: 10px 0 12px;
+      padding: 10px 12px;
+      border: 1px solid #bfdbfe;
+      border-radius: 10px;
+      background: #f0f7ff;
+      font-size: 12.5px;
+    }
+    .inline-cmp-panel {
+      margin-top: 16px;
+      border: 1px solid #a7f3d0;
+      background: #f7fefb;
+      border-radius: 12px;
+      padding: 16px;
+    }
+    .inline-cmp-panel textarea {
+      min-height: 220px;
+      background: #fff;
+    }
+    .cmp-hero-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 10px;
+      margin: 12px 0;
+    }
+    .dim-cmp-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+      gap: 10px;
+      margin: 10px 0 14px;
+    }
+    .dim-cmp-card {
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 9px 11px;
+      font-size: 12.5px;
+    }
+    .subtabs {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin: 12px 0 10px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 8px;
+    }
+    .subtab-panel { display: none; }
+    .subtab-panel.active { display: block; }
+    .hv-toast {
+      position: fixed;
+      top: 16px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-14px);
+      background: #0f172a;
+      color: #fff;
+      padding: 9px 16px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.22);
+      z-index: 999;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s, transform 0.2s;
+      max-width: calc(100vw - 24px);
+      text-align: center;
+    }
+    .hv-toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+    .seg-group {
+      display: inline-flex;
+      background: #eef2f7;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 2px;
+      gap: 2px;
+    }
+    .seg-btn {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 5px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all 0.15s;
+      white-space: nowrap;
+    }
+    .seg-btn.active {
+      background: #fff;
+      color: var(--primary);
+      box-shadow: 0 1px 2px rgba(0,0,0,0.08);
+    }
+    .ai-send-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+      margin-top: 8px;
+    }
+    .ai-chip {
+      border: 1px solid var(--border);
+      background: #f8fafc;
+      color: var(--text);
+      border-radius: 999px;
+      padding: 5px 11px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .ai-chip:hover:not(:disabled) {
+      border-color: var(--primary);
+      background: #eef4ff;
+      color: var(--primary);
+    }
+    .ai-chip:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+    .ppt-dropzone {
+      border: 1.5px dashed #b9c5d9;
+      background: #f8fafc;
+      border-radius: 10px;
+      padding: 14px 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 10px;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .ppt-dropzone.dragover {
+      border-color: var(--primary);
+      background: #eef4ff;
+    }
+    @media (max-width: 768px) {
+      html, body { overflow-x: hidden; }
+      header { padding: 10px 12px; gap: 8px; }
+      .brand h1 { font-size: 16px; }
+      .brand span.sub { display: none; }
+      .tabs {
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+        width: 100%;
+        scrollbar-width: none;
+      }
+      .tabs::-webkit-scrollbar { display: none; }
+      .tab-btn {
+        flex: 0 0 auto;
+        white-space: nowrap;
+        min-height: 38px;
+        padding: 7px 12px;
+      }
+      main { margin: 10px auto; padding: 0 10px 28px; }
+      .toolbar { padding: 10px 12px; gap: 8px; }
+      .field { width: 100%; justify-content: space-between; }
+      .field select, .field input[type="text"] { flex: 1; min-width: 0; }
+      input[type="text"].wide { min-width: 0; width: 100%; }
+      textarea, input, select { font-size: 16px; }
+      textarea { min-height: 240px; }
+      .hl-view { min-height: 240px; max-height: 420px; }
+      .btn { min-height: 40px; padding: 8px 12px; }
+      .card { padding: 12px; }
+      .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+      .dim-cmp-grid, .cmp-hero-grid { grid-template-columns: 1fr; }
+    }
   </style>
 </head>
 <body>
+  <div id="hv-toast" class="hv-toast" role="status" aria-live="polite"></div>
   <header>
     <div class="brand">
       <h1>Human-Voice Inspector</h1>
-      <span class="sub">v3.0 · 量化去 AI 味、Auto-Loop 闭环改写 &amp; 战报卡工作台</span>
+      <span class="sub">v3.3 · 6 维量化去 AI 味、篇章结构诊断 &amp; PPT 视觉诊断工作台</span>
       <span id="runtime-mode-pill" class="mode-pill">Local Python Server</span>
+      <button id="lan-share-pill" class="mode-pill" style="display:none;cursor:pointer;" title="点击复制手机同 Wi-Fi 访问地址">📱 手机同 Wi-Fi 访问</button>
     </div>
     <nav class="tabs">
       <button class="tab-btn active" data-tab="inspect">1. 体检 &amp; Auto-Fix</button>
       <button class="tab-btn" data-tab="compare">2. 对比 Diff &amp; 战报卡</button>
       <button class="tab-btn" data-tab="voice">3. 个人文风 DNA</button>
       <button class="tab-btn" data-tab="integrate">4. MCP &amp; GitHub Action</button>
+      <button class="tab-btn" data-tab="ppt">5. PPT 视觉与叙事诊断</button>
     </nav>
   </header>
 
@@ -530,8 +758,12 @@
       <div class="grid-2">
         <div class="card">
           <div class="card-header">
-            <h2 class="card-title">原文与逐句病灶高亮</h2>
-            <div style="display:flex;gap:6px;align-items:center;">
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <h2 class="card-title">原文与逐句病灶高亮</h2>
+              <span id="text-char-count" class="status-note">0 字</span>
+            </div>
+            <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+              <button id="clear-inspect-btn" class="btn">清空</button>
               <button id="view-edit-btn" class="btn">编辑文本</button>
               <button id="view-hl-btn" class="btn btn-primary">高亮视图</button>
             </div>
@@ -582,6 +814,15 @@
           <div id="dims-container"></div>
           <div id="flags-container" class="flags-wrap"></div>
 
+          <div id="emotion-arc-box" class="emo-arc-wrap" style="display:none;"></div>
+          <div id="discourse-box" class="emo-arc-wrap" style="display:none;margin-top:8px;"></div>
+
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0;">
+            <span class="status-note">觉得“情感与潜台词”太微妙？可调用自己的 API 做深度编辑点评：</span>
+            <button id="run-emotion-review-btn" class="btn" disabled>LLM 深度情感共鸣点评（可选）</button>
+          </div>
+          <div id="emotion-review-box" class="emo-llm-box" style="display:none;"></div>
+
           <div id="selected-sent-box" class="detail-box">
             <strong>选中句子诊断：</strong>点击左侧任意高亮句（或下方热点清单）查看精确病因和改写建议。
           </div>
@@ -589,10 +830,30 @@
           <div id="hotspot-list" class="hotspot-list"></div>
 
           <div class="card-header" style="margin-top:10px;margin-bottom:4px;">
-            <h3 class="card-title">一键复制精准 AI 修复指令</h3>
-            <button id="copy-prompt-btn" class="btn btn-primary" disabled>复制指令</button>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <h3 class="card-title">一键复制 AI 修改提示词</h3>
+              <div id="prompt-mode-switch" class="seg-group" role="tablist" aria-label="提示词版本">
+                <button type="button" class="seg-btn active" data-pmode="simple">普通版（发任意 AI）</button>
+                <button type="button" class="seg-btn" data-pmode="pro">专业版（精准诊断）</button>
+              </div>
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <button id="copy-prompt-btn" class="btn btn-primary" disabled>复制提示词</button>
+              <button id="share-prompt-btn" class="btn" style="display:none;" disabled>转发到手机 App</button>
+              <button id="jump-to-after-btn" class="btn">↓ 贴入 AI 改写成品对比</button>
+            </div>
           </div>
-          <pre id="fix-prompt-preview" class="prompt-box">检验完成后，这里会自动生成基于真实病灶与锁定术语的外科修改 Prompt，可直接贴给任意大模型改写。</pre>
+          <div id="ai-send-bar" class="ai-send-bar">
+            <span class="status-note">复制并发送给不同 AI：</span>
+            <button type="button" class="ai-chip main-ai-btn" data-ai="deepseek" disabled>DeepSeek</button>
+            <button type="button" class="ai-chip main-ai-btn" data-ai="doubao" disabled>豆包</button>
+            <button type="button" class="ai-chip main-ai-btn" data-ai="kimi" disabled>Kimi</button>
+            <button type="button" class="ai-chip main-ai-btn" data-ai="qwen" disabled>通义千问</button>
+            <button type="button" class="ai-chip main-ai-btn" data-ai="yuanbao" disabled>元宝</button>
+            <button type="button" class="ai-chip main-ai-btn" data-ai="chatgpt" disabled>ChatGPT</button>
+            <button type="button" class="ai-chip main-ai-btn" data-ai="gemini" disabled>Gemini</button>
+          </div>
+          <pre id="fix-prompt-preview" class="prompt-box">检验完成后，默认生成通俗易懂的「普通版」改写提示词，可一键复制或直接发给 DeepSeek / 豆包 / Kimi / 通义千问 / 元宝 / ChatGPT / Gemini；也可切换到「专业版」。</pre>
 
           <div id="single-card-wrap" style="display:none;">
             <div class="card-header" style="margin-top:12px;">
@@ -603,6 +864,85 @@
               </div>
             </div>
             <div id="single-card-preview" class="svg-preview-box"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- STEP 2: INDEPENDENT AFTER PASTE & LIVE SCORE COMPARISON -->
+      <div id="inline-cmp-panel" class="inline-cmp-panel">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">步骤 2：独立粘贴 AI 改写成品 · 同屏双版本得分对比</h2>
+            <div class="status-note">这里与上方原文完全独立分开，粘贴你让外部 AI 改写后的成品后，不会覆盖原文，直接同屏对比 6 维得分、情感变化、Fact/Term-Lock 与残留病灶。</div>
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+            <label class="btn" style="display:inline-flex;align-items:center;">
+              导入成品 .md/.txt <input id="after-file-upload" type="file" accept=".md,.txt" hidden />
+            </label>
+            <button id="clear-after-btn" class="btn">清空成品</button>
+            <button id="run-inline-cmp-btn" class="btn btn-emerald">对比原文与成品得分</button>
+          </div>
+        </div>
+        <textarea id="after-paste-text" placeholder="把外部 AI 根据上方建议改写后的成品粘贴到这里（独立输入框，不会覆盖上方原文）..."></textarea>
+
+        <div id="inline-cmp-result" style="display:none;margin-top:14px;">
+          <div class="card-header">
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <h3 class="card-title" style="margin:0;">对比验收总览（原文 vs 改写成品）</h3>
+              <span id="inline-cmp-badge" class="badge"></span>
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <button id="promote-after-btn" class="btn">将此成品设为新原文（继续二轮打磨）</button>
+              <button id="gen-inline-cmp-card-btn" class="btn btn-emerald">生成对比战报卡</button>
+              <button id="sync-to-tab2-btn" class="btn">同步到 Tab 2 全屏页</button>
+            </div>
+          </div>
+
+          <div id="inline-cmp-hero" class="cmp-hero-grid"></div>
+          <div id="inline-cmp-dims" class="dim-cmp-grid"></div>
+
+          <div class="subtabs">
+            <button class="tab-btn active inline-subtab-btn" data-subtab="after-hl">1. 成品残留病灶高亮 &amp; 二轮精修指令</button>
+            <button class="tab-btn inline-subtab-btn" data-subtab="after-diff">2. 逐行修改 Diff（红删 / 绿增）</button>
+            <button class="tab-btn inline-subtab-btn" data-subtab="after-card">3. 对比战报卡 (SVG / PNG)</button>
+          </div>
+
+          <div id="subtab-after-hl" class="subtab-panel active">
+            <div class="grid-2">
+              <div>
+                <div id="inline-after-hl-view" class="hl-view" style="min-height:280px;max-height:460px;"></div>
+              </div>
+              <div>
+                <div id="inline-after-sent-box" class="detail-box" style="margin-top:0;">
+                  <strong>成品句级诊断：</strong>点击左侧高亮句查看残留问题与改法。
+                </div>
+                <div class="card-header" style="margin-top:8px;margin-bottom:4px;">
+                  <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                    <h4 class="card-title" style="font-size:13px;">第二轮精修 Prompt</h4>
+                    <div id="round2-mode-switch" class="seg-group">
+                      <button type="button" class="seg-btn active" data-r2mode="simple">普通版</button>
+                      <button type="button" class="seg-btn" data-r2mode="pro">专业版</button>
+                    </div>
+                  </div>
+                  <button id="copy-round2-prompt-btn" class="btn btn-primary">复制二轮指令</button>
+                </div>
+                <pre id="inline-round2-prompt" class="prompt-box" style="max-height:240px;"></pre>
+              </div>
+            </div>
+          </div>
+
+          <div id="subtab-after-diff" class="subtab-panel">
+            <div id="inline-cmp-diff-viewer" class="diff-viewer" style="max-height:420px;"></div>
+          </div>
+
+          <div id="subtab-after-card" class="subtab-panel">
+            <div style="display:flex;gap:8px;margin-bottom:8px;">
+              <button id="dl-inline-cmp-svg-btn" class="btn" disabled>下载 SVG</button>
+              <button id="dl-inline-cmp-png-btn" class="btn btn-emerald" disabled>下载 PNG</button>
+            </div>
+            <div id="inline-cmp-card-preview" class="svg-preview-box">
+              <span style="color:#94a3b8;font-size:13px;">点击上方「生成对比战报卡」即可生成可下载的 SVG / PNG 战报卡。</span>
+            </div>
           </div>
         </div>
       </div>
@@ -649,6 +989,7 @@
             <div id="af-summary-line" style="font-weight:700;font-size:14px;"></div>
             <div style="display:flex;gap:6px;flex-wrap:wrap;">
               <button id="af-copy-btn" class="btn btn-primary">复制成稿</button>
+              <button id="af-to-inline-cmp-btn" class="btn btn-emerald">填入步骤 2 成品框对比</button>
               <button id="af-to-compare-btn" class="btn">送入 Compare 验收 &amp; 出战报卡</button>
             </div>
           </div>
@@ -691,6 +1032,7 @@
             <option value="">-- 选择 Before/After 样例 --</option>
           </select>
         </div>
+        <button id="cmp-pull-home-btn" class="btn">从首页带入原文/成品</button>
         <button id="run-compare-btn" class="btn btn-primary">运行对比与 Fact-Lock</button>
       </div>
 
@@ -716,6 +1058,7 @@
           </div>
         </div>
         <div id="cmp-metrics" class="diff-box"></div>
+        <div id="cmp-dims-compare" class="dim-cmp-grid"></div>
         <div id="cmp-card-preview" class="svg-preview-box" style="display:none;"></div>
         <div class="card-header" style="margin-top:14px;margin-bottom:4px;">
           <h3 class="card-title">逐行对比 Diff</h3>
@@ -793,24 +1136,258 @@ jobs:
         </div>
       </div>
     </section>
+
+    <!-- TAB 5: PPT VISUAL & NARRATIVE AUDIT -->
+    <section id="tab-ppt" class="tab-panel">
+      <div id="ppt-static-notice" class="card" style="display:none;border-color:#f59e0b;background:#fffbeb;">
+        <h2 class="card-title">当前为免梯子纯网页版（PPT 诊断需在电脑端开启本地服务）</h2>
+        <p class="status-note" style="margin-top:6px;line-height:1.6;">
+          在线静态版支持中国大陆任意网络直连：Tab 1~3 的<strong>文本去 AI 味、4 维篇章诊断、普通版/专业版提示词、对比与战报卡</strong>均可直接在手机和电脑离线沙箱运行；
+          由于 <code>.pptx</code> 解析与像素渲染依赖本机 Python 引擎，PPT 诊断请在电脑双击桌面「Human-Voice 工作台」或同 Wi-Fi 手机访问使用。
+        </p>
+      </div>
+
+      <div id="ppt-workbench-card" class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">PPT 叙事弧线、版式密度与画面质感诊断</h2>
+            <div id="ppt-cap-status" class="status-note">正在探测本机 PPT 解析与像素渲染能力...</div>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+            <label style="display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer;">
+              <input id="ppt-render-checkbox" type="checkbox" />
+              开启真实像素渲染诊断（--render）
+            </label>
+            <button id="run-ppt-audit-btn" class="btn btn-primary">开始 PPT 诊断</button>
+          </div>
+        </div>
+
+        <label id="ppt-dropzone" class="ppt-dropzone" for="ppt-file-input" style="cursor:pointer;">
+          <div>
+            <strong id="ppt-file-label">点击或拖拽选择本地 .pptx 文件</strong>
+            <div class="status-note">手机端可从文件管理器 / 微信下载目录选择 .pptx 上传至本地电脑分析（不传外网）。</div>
+          </div>
+          <span class="btn">选择 .pptx</span>
+          <input id="ppt-file-input" type="file" accept=".pptx" style="display:none;" />
+        </label>
+
+        <div id="ppt-error-box" class="status-note" style="display:none;color:#b91c1c;margin-top:8px;"></div>
+
+        <div id="ppt-result-box" style="display:none;margin-top:14px;">
+          <div class="card-header">
+            <div id="ppt-verdict-line" style="font-weight:700;font-size:15px;"></div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <button id="ppt-copy-md-btn" class="btn btn-primary">复制 Markdown 报告</button>
+              <button id="ppt-dl-md-btn" class="btn">下载报告 (.md)</button>
+            </div>
+          </div>
+
+          <div class="kpi-grid" style="margin-top:10px;">
+            <div class="kpi">
+              <div class="kpi-label">综合健康分</div>
+              <div id="ppt-kpi-overall" class="kpi-value">--</div>
+            </div>
+            <div class="kpi">
+              <div class="kpi-label">内容与层级</div>
+              <div id="ppt-kpi-content" class="kpi-value">--</div>
+            </div>
+            <div class="kpi">
+              <div class="kpi-label">叙事弧线</div>
+              <div id="ppt-kpi-narrative" class="kpi-value">--</div>
+            </div>
+            <div class="kpi">
+              <div class="kpi-label">画面质感与版式</div>
+              <div id="ppt-kpi-visual" class="kpi-value">--</div>
+            </div>
+          </div>
+
+          <div id="ppt-render-note" class="status-note" style="margin:8px 0;"></div>
+
+          <div style="margin-top:12px;">
+            <h3 class="card-title" style="margin-bottom:6px;">问题诊断与修改依据</h3>
+            <div id="ppt-findings-list"></div>
+          </div>
+
+          <div style="margin-top:14px;">
+            <h3 class="card-title" style="margin-bottom:6px;">优点与复用建议</h3>
+            <div id="ppt-strengths-list"></div>
+          </div>
+
+          <div style="margin-top:14px;border-top:1px solid var(--border);padding-top:12px;">
+            <div class="card-header" style="margin-bottom:4px;">
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                <h3 class="card-title">一键生成 PPT 修改提示词</h3>
+                <div id="ppt-prompt-mode-switch" class="seg-group">
+                  <button type="button" class="seg-btn active" data-pptmode="simple">普通版（发任意 AI）</button>
+                  <button type="button" class="seg-btn" data-pptmode="pro">专业版（完整诊断）</button>
+                </div>
+              </div>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                <button id="ppt-copy-prompt-btn" class="btn btn-primary">复制 PPT 提示词</button>
+                <button id="ppt-share-prompt-btn" class="btn" style="display:none;">转发到手机 App</button>
+              </div>
+            </div>
+            <div class="ai-send-bar">
+              <span class="status-note">复制并发送给不同 AI：</span>
+              <button type="button" class="ai-chip ppt-ai-btn" data-ai="deepseek">DeepSeek</button>
+              <button type="button" class="ai-chip ppt-ai-btn" data-ai="doubao">豆包</button>
+              <button type="button" class="ai-chip ppt-ai-btn" data-ai="kimi">Kimi</button>
+              <button type="button" class="ai-chip ppt-ai-btn" data-ai="qwen">通义千问</button>
+              <button type="button" class="ai-chip ppt-ai-btn" data-ai="yuanbao">元宝</button>
+              <button type="button" class="ai-chip ppt-ai-btn" data-ai="chatgpt">ChatGPT</button>
+              <button type="button" class="ai-chip ppt-ai-btn" data-ai="gemini">Gemini</button>
+            </div>
+            <pre id="ppt-prompt-preview" class="prompt-box" style="max-height:220px;">诊断完成后，这里会生成可直接发给任意 AI 的 PPT 修改建议提示词。</pre>
+          </div>
+        </div>
+      </div>
+    </section>
   </main>
 
   <script>
     const IS_STATIC_MODE = Boolean(window.__HV_STATIC_MODE__);
     const DIM_NAMES = {
-      lexical_cliche: "词汇与专栏垫话 (28%)",
-      syntax_template: "句法模板与枚举 (22%)",
-      rhythm_uniformity: "节奏均质与流水句 (20%)",
-      structural_formula: "结构八股与人设 (16%)",
-      abstract_vagueness: "双向实感与空心词 (14%)",
+      lexical_cliche: "词汇与专栏垫话",
+      syntax_template: "句法模板与枚举",
+      rhythm_uniformity: "节奏均质与流水句",
+      structural_formula: "结构八股与人设",
+      abstract_vagueness: "双向实感与空心词",
+      emotional_flatness: "情感真实度与起伏",
+    };
+    const DEFAULT_WEIGHTS = {
+      lexical_cliche: 0.24,
+      syntax_template: 0.18,
+      rhythm_uniformity: 0.17,
+      structural_formula: 0.14,
+      abstract_vagueness: 0.11,
+      emotional_flatness: 0.16,
     };
 
     let lastInspectResult = null;
+    let lastInlineCompareResult = null;
+    let lastInlineCompareSvg = "";
     let lastSingleSvg = "";
     let lastCompareSvg = "";
     let lastVoiceMarkdown = "";
+    let lastPptResult = null;
+    let activePromptMode = "simple";
+    let activeRound2PromptMode = "simple";
+    let activePptPromptMode = "simple";
+    let lanAccessUrl = "";
+    let toastTimer = null;
     let pyodideReadyPromise = null;
     let pyodideInstance = null;
+
+    const AI_PROVIDERS = {
+      deepseek: { name: "DeepSeek", url: "https://chat.deepseek.com/" },
+      doubao: { name: "豆包", url: "https://www.doubao.com/chat/" },
+      kimi: { name: "Kimi", url: "https://kimi.moonshot.cn/" },
+      qwen: { name: "通义千问", url: "https://tongyi.aliyun.com/qianwen/" },
+      yuanbao: { name: "元宝", url: "https://yuanbao.tencent.com/" },
+      chatgpt: { name: "ChatGPT", url: "https://chatgpt.com/" },
+      gemini: { name: "Gemini", url: "https://gemini.google.com/" },
+    };
+
+    function showToast(msg) {
+      const el = document.getElementById("hv-toast");
+      if (!el) return;
+      el.textContent = msg;
+      el.classList.add("show");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove("show"), 2400);
+    }
+
+    async function copyTextSafely(text) {
+      if (!text) return false;
+      try {
+        if (navigator.clipboard && window.isSecureContext) {
+          await navigator.clipboard.writeText(text);
+          return true;
+        }
+      } catch (_) {}
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.setAttribute("readonly", "");
+      ta.style.position = "fixed";
+      ta.style.left = "-9999px";
+      ta.style.top = "0";
+      document.body.appendChild(ta);
+      ta.focus();
+      ta.select();
+      let ok = false;
+      try {
+        ok = document.execCommand("copy");
+      } catch (_) {
+        ok = false;
+      }
+      document.body.removeChild(ta);
+      if (!ok && navigator.clipboard) {
+        try {
+          await navigator.clipboard.writeText(text);
+          ok = true;
+        } catch (_) {}
+      }
+      return ok;
+    }
+
+    function updateCharCount() {
+      const el = document.getElementById("inspect-text");
+      const counter = document.getElementById("text-char-count");
+      if (!el || !counter) return;
+      const len = el.value.trim().length;
+      counter.textContent = `${len} 字`;
+    }
+
+    function getMainPromptText() {
+      if (!lastInspectResult) return "";
+      if (activePromptMode === "simple" && lastInspectResult.simple_fix_prompt) {
+        return lastInspectResult.simple_fix_prompt;
+      }
+      return lastInspectResult.fix_prompt || "";
+    }
+
+    function updateMainPromptPreview() {
+      const pre = document.getElementById("fix-prompt-preview");
+      if (!pre || !lastInspectResult) return;
+      pre.textContent = getMainPromptText();
+    }
+
+    function getRound2PromptText() {
+      const afterInsp = lastInlineCompareResult?.after_inspection;
+      if (!afterInsp) return "";
+      if (activeRound2PromptMode === "simple" && afterInsp.simple_fix_prompt) {
+        return afterInsp.simple_fix_prompt;
+      }
+      return afterInsp.fix_prompt || "";
+    }
+
+    async function sendPromptToAi(promptText, aiId, labelPrefix) {
+      if (!promptText) {
+        showToast("请先完成诊断生成提示词");
+        return;
+      }
+      const ai = AI_PROVIDERS[aiId];
+      if (!ai) return;
+      const copied = await copyTextSafely(promptText);
+      showToast(
+        copied
+          ? `已复制${labelPrefix}，正在打开 ${ai.name}，粘贴发送即可`
+          : `正在打开 ${ai.name}（若未自动复制请点左侧复制按钮）`
+      );
+      window.open(ai.url, "_blank", "noopener");
+    }
+
+    async function sharePromptOnMobile(promptText, title) {
+      if (!promptText) return;
+      if (navigator.share) {
+        try {
+          await navigator.share({ title, text: promptText });
+          return;
+        } catch (_) {}
+      }
+      const ok = await copyTextSafely(promptText);
+      showToast(ok ? "已复制提示词，可切到手机 AI App 粘贴" : "复制失败，请长按文本框全选复制");
+    }
 
     function escapeHtml(str) {
       return String(str)
@@ -818,6 +1395,34 @@ jobs:
         .replace(/</g, "&lt;")
         .replace(/>/g, "&gt;")
         .replace(/"/g, "&quot;");
+    }
+
+    function loadScriptWithTimeout(src, timeoutMs = 12000) {
+      return new Promise((resolve, reject) => {
+        const sc = document.createElement("script");
+        let settled = false;
+        const timer = setTimeout(() => {
+          if (settled) return;
+          settled = true;
+          sc.remove();
+          reject(new Error(`Timeout loading ${src}`));
+        }, timeoutMs);
+        sc.src = src;
+        sc.onload = () => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          resolve();
+        };
+        sc.onerror = () => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          sc.remove();
+          reject(new Error(`Failed loading ${src}`));
+        };
+        document.head.appendChild(sc);
+      });
     }
 
     async function ensurePyodide() {
@@ -831,20 +1436,47 @@ jobs:
 
       pyodideReadyPromise = (async () => {
         try {
-          if (!window.loadPyodide) {
-            await new Promise((resolve, reject) => {
-              const sc = document.createElement("script");
-              sc.src = "https://cdn.jsdelivr.net/pyodide/v0.27.5/full/pyodide.js";
-              sc.onload = resolve;
-              sc.onerror = () => reject(new Error("Pyodide script load failed"));
-              document.head.appendChild(sc);
-            });
-          }
-          const py = await window.loadPyodide({
-            indexURL: "https://cdn.jsdelivr.net/pyodide/v0.27.5/full/",
-          });
-          bannerTxt.textContent = "正在同步 human-voice 单一数据源引擎到浏览器沙箱...";
           const manifest = await fetch("./py/manifest.json").then((r) => r.json());
+          let hasLocalPyodide = Boolean(manifest.pyodide_local);
+          if (!hasLocalPyodide) {
+            try {
+              const probe = await fetch("./pyodide/pyodide.js", { method: "HEAD" });
+              hasLocalPyodide = probe.ok;
+            } catch (_) {}
+          }
+          const ver = manifest.pyodide_version || "0.27.5";
+          const candidates = [];
+          if (hasLocalPyodide) candidates.push("./pyodide/");
+          candidates.push(
+            `https://fastly.jsdelivr.net/pyodide/v${ver}/full/`,
+            `https://gcore.jsdelivr.net/pyodide/v${ver}/full/`,
+            `https://testingcf.jsdelivr.net/pyodide/v${ver}/full/`,
+            `https://cdn.jsdelivr.net/pyodide/v${ver}/full/`
+          );
+
+          let py = null;
+          let activeBase = "";
+          let lastErr = null;
+          for (const baseUrl of candidates) {
+            try {
+              bannerTxt.textContent = baseUrl === "./pyodide/"
+                ? "正在加载自托管离线 Python 运行时（免外网直连）..."
+                : `正在尝试从镜像节点加载 Python 运行时（${new URL(baseUrl).host}）...`;
+              if (!window.loadPyodide || baseUrl !== "./pyodide/") {
+                await loadScriptWithTimeout(baseUrl + "pyodide.js", baseUrl === "./pyodide/" ? 15000 : 10000);
+              }
+              py = await window.loadPyodide({ indexURL: baseUrl });
+              activeBase = baseUrl;
+              break;
+            } catch (err) {
+              lastErr = err;
+            }
+          }
+          if (!py) {
+            throw lastErr || new Error("所有 Pyodide 源均加载失败，请检查网络连接。");
+          }
+
+          bannerTxt.textContent = "正在同步 human-voice 单一数据源引擎到浏览器沙箱...";
           for (const relPath of manifest.files || []) {
             const content = await fetch("./py/" + relPath).then((r) => r.text());
             const fullPath = "/hv/" + relPath;
@@ -867,7 +1499,10 @@ from tools.inspector_core import (
 )
 from tools.card_svg import render_single_card_svg, render_compare_card_svg
 from tools.auto_fixer import (
+    EMOTION_REVIEW_SYSTEM_PROMPT,
     SYSTEM_PROMPT as AF_SYSTEM_PROMPT,
+    build_emotion_review_prompt as af_build_emotion_review_prompt,
+    parse_emotion_review_json as af_parse_emotion_review_json,
     strip_code_fence as af_strip_code_fence,
     normalize_chat_endpoint as af_normalize_endpoint,
     compute_line_diff as af_compute_line_diff,
@@ -879,8 +1514,9 @@ from tools.auto_fixer import (
 def hv_py_benchmarks():
     return json.dumps({"benchmarks": list_benchmarks()}, ensure_ascii=False)
 
-def hv_py_benchmark(bench_id):
-    return json.dumps(load_benchmark(bench_id), ensure_ascii=False)
+def hv_py_benchmark(bench_id_json):
+    bid = json.loads(bench_id_json) if isinstance(bench_id_json, str) and bench_id_json.startswith('"') else bench_id_json
+    return json.dumps(load_benchmark(bid), ensure_ascii=False)
 
 def hv_py_inspect(payload_json):
     p = json.loads(payload_json)
@@ -894,7 +1530,8 @@ def hv_py_compare(payload_json):
     p = json.loads(payload_json)
     res = compare_with_report(
         p["before"], p["after"], preset=p.get("preset") or "general",
-        lang=p.get("lang") or "auto", lock_terms=p.get("lock_terms")
+        lang=p.get("lang") or "auto", lock_terms=p.get("lock_terms"),
+        include_details=bool(p.get("include_details", False)),
     )
     return json.dumps(res, ensure_ascii=False)
 
@@ -957,10 +1594,32 @@ def hv_py_af_helper(payload_json):
             "critic_prompt": critic,
         }, ensure_ascii=False)
     raise ValueError("Unknown helper action")
+
+def hv_py_emotion_helper(payload_json):
+    p = json.loads(payload_json)
+    action = p["action"]
+    if action == "meta":
+        insp = inspect_with_annotations(
+            p["text"], preset=p.get("preset") or "general", lang=p.get("lang") or "auto"
+        )
+        rep = insp["report"]
+        return json.dumps({
+            "system_prompt": EMOTION_REVIEW_SYSTEM_PROMPT,
+            "user_prompt": af_build_emotion_review_prompt(p["text"], rep, preset=p.get("preset") or "general"),
+            "endpoint": af_normalize_endpoint(p["api_base"]),
+            "local_emotion_risk": float((rep.get("dimensions") or {}).get("emotional_flatness", 0.0)),
+            "local_emotion": rep.get("emotion") or {},
+            "local_emotion_flags": rep.get("emotion_flags") or [],
+        }, ensure_ascii=False)
+    if action == "parse":
+        return json.dumps(af_parse_emotion_review_json(p.get("raw") or ""), ensure_ascii=False)
+    raise ValueError("Unknown emotion helper action")
 `);
           pyodideInstance = py;
           banner.classList.add("ready");
-          bannerTxt.textContent = "浏览器本地 Python 引擎已就绪（与 CLI / Skill 共用同一份代码）";
+          bannerTxt.textContent = activeBase === "./pyodide/"
+            ? "浏览器本地 Python 引擎已就绪（自托管离线包 · 国内免梯子直连）"
+            : "浏览器本地 Python 引擎已就绪（镜像节点 · 与 CLI 共用同一份代码）";
           return py;
         } catch (err) {
           banner.classList.add("err");
@@ -1137,7 +1796,46 @@ def hv_py_af_helper(payload_json):
         if (!r.ok) throw new Error(data.error || "Auto-Fix 失败");
         return data;
       },
+      async emotionReview(payload) {
+        if (IS_STATIC_MODE) return staticEmotionReview(payload);
+        const r = await fetch("/api/emotion-review", {
+          method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload),
+        });
+        const data = await r.json();
+        if (!r.ok) throw new Error(data.error || "情感深评失败");
+        return data;
+      },
     };
+
+    async function staticEmotionReview(payload) {
+      const meta = await callPyFunc("hv_py_emotion_helper", {
+        action: "meta", text: payload.text, preset: payload.preset, lang: payload.lang, api_base: payload.api_base,
+      });
+      const headers = { "Content-Type": "application/json" };
+      if ((payload.api_key || "").trim()) headers["Authorization"] = "Bearer " + payload.api_key.trim();
+      const resp = await fetch(meta.endpoint, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({
+          model: (payload.model || "").trim() || "deepseek-chat",
+          temperature: 0.3,
+          messages: [
+            { role: "system", content: meta.system_prompt },
+            { role: "user", content: meta.user_prompt },
+          ],
+        }),
+      });
+      const llmJson = await resp.json();
+      if (!resp.ok) throw new Error(llmJson.error?.message || `HTTP ${resp.status}`);
+      const content = llmJson.choices?.[0]?.message?.content || "";
+      const review = await callPyFunc("hv_py_emotion_helper", { action: "parse", raw: content });
+      return {
+        local_emotion_risk: meta.local_emotion_risk,
+        local_emotion: meta.local_emotion,
+        local_emotion_flags: meta.local_emotion_flags,
+        review,
+      };
+    }
 
     if (IS_STATIC_MODE) {
       const pill = document.getElementById("runtime-mode-pill");
@@ -1260,11 +1958,20 @@ def hv_py_af_helper(payload_json):
       document.getElementById("inspect-text").value = data.before || "";
       document.getElementById("preset-select").value = data.preset || "general";
       document.getElementById("lock-terms-input").value = data.lock_terms || "";
+      updateCharCount();
       setEditorMode("edit");
       await runInspect();
     }
 
     document.getElementById("bench-select").addEventListener("change", (e) => loadAndInspectBenchmark(e.target.value));
+    document.getElementById("inspect-text").addEventListener("input", updateCharCount);
+    document.getElementById("clear-inspect-btn")?.addEventListener("click", () => {
+      document.getElementById("inspect-text").value = "";
+      document.getElementById("bench-select").value = "";
+      updateCharCount();
+      setEditorMode("edit");
+      showToast("已清空文本，可重新粘贴");
+    });
 
     document.getElementById("cmp-bench-select").addEventListener("change", async (e) => {
       const id = e.target.value;
@@ -1283,25 +1990,152 @@ def hv_py_af_helper(payload_json):
       const reader = new FileReader();
       reader.onload = () => {
         document.getElementById("inspect-text").value = reader.result || "";
+        updateCharCount();
         setEditorMode("edit");
+        showToast(`已导入 ${file.name}`);
       };
       reader.readAsText(file, "utf-8");
     });
 
-    function selectSentence(sentObj) {
-      document.querySelectorAll(".sent-span").forEach((el) => {
-        el.classList.toggle("sent-selected", Number(el.dataset.sid) === sentObj.id);
-      });
-      const box = document.getElementById("selected-sent-box");
+    function renderSentenceDetailHtml(sentObj, emptyHint) {
       if (!sentObj.issues || sentObj.issues.length === 0) {
-        box.innerHTML = `<strong>[L${sentObj.line}] 无病灶（干净句子）</strong><div style="margin-top:4px;color:var(--muted);">${escapeHtml(sentObj.text)}</div>`;
-        return;
+        return `<strong>[L${sentObj.line}] ${emptyHint || "无病灶（干净句子）"}</strong><div style="margin-top:4px;color:var(--muted);">${escapeHtml(sentObj.text)}</div>`;
       }
-      box.innerHTML = `
+      return `
         <div><strong>[L${sentObj.line}] 命中病灶：</strong>${sentObj.issues.map((i) => `<span class="flag-chip">${escapeHtml(i)}</span>`).join(" ")}</div>
         <div style="margin-top:6px;"><strong>建议改法：</strong>${escapeHtml(sentObj.suggestion)}</div>
         <div style="margin-top:6px;color:var(--muted);font-size:12px;">原句：${escapeHtml(sentObj.text)}</div>
       `;
+    }
+
+    function renderInteractiveHighlights(hlEl, paragraphs, onSelectFn) {
+      hlEl.innerHTML = "";
+      for (const p of paragraphs || []) {
+        const pDiv = document.createElement("div");
+        pDiv.className = "para-block";
+        if (p.flags && p.flags.length) {
+          const tags = document.createElement("div");
+          tags.className = "para-tags";
+          tags.innerHTML = p.flags.map((fl) => `<span class="para-tag">${escapeHtml(fl)}</span>`).join("");
+          pDiv.appendChild(tags);
+        }
+        for (const s of p.sentences || []) {
+          const span = document.createElement("span");
+          span.className = "sent-span " + (s.severity === "high" ? "sent-high" : s.severity === "mid" ? "sent-mid" : "");
+          span.dataset.sid = s.id;
+          span.textContent = s.text + " ";
+          span.addEventListener("click", () => {
+            hlEl.querySelectorAll(".sent-span").forEach((el) => {
+              el.classList.toggle("sent-selected", Number(el.dataset.sid) === s.id);
+            });
+            onSelectFn(s);
+          });
+          pDiv.appendChild(span);
+        }
+        hlEl.appendChild(pDiv);
+      }
+    }
+
+    function renderEmotionArcHtml(emo) {
+      if (!emo) return "";
+      const arc = emo.paragraph_arc || [];
+      const barsHtml = arc.map((pt) => {
+        const h = Math.max(10, Math.round((pt.intensity || 0) * 44));
+        const cls = pt.label === "表演性抒情"
+          ? "perf"
+          : pt.label === "负向张力"
+          ? "neg"
+          : pt.label === "正向松弛"
+          ? "pos"
+          : pt.label === "克制起伏"
+          ? "ctrl"
+          : "flat";
+        const tip = `第${pt.paragraph}段 [L${pt.line}] · ${pt.label} (极性 ${pt.valence}, 强度 ${pt.intensity})\n${pt.snippet}`;
+        return `
+          <div class="emo-arc-col" title="${escapeHtml(tip)}">
+            <div class="emo-arc-bar ${cls}" style="height:${h}px;"></div>
+            <span class="emo-arc-lbl">P${pt.paragraph}</span>
+          </div>
+        `;
+      }).join("");
+      return `
+        <div class="emo-arc-head">
+          <strong>段落情感起伏弧线（Emotion Arc）</strong>
+          <span class="status-note">具身细节 ${emo.embodied_anchors ?? 0} · 主观张力 ${emo.stance_friction ?? 0} · 弧线落差 ${emo.arc_range ?? 0}</span>
+        </div>
+        ${arc.length ? `<div class="emo-arc-bars">${barsHtml}</div>` : `<div class="status-note">当前文本较短，暂无分段情感弧线。</div>`}
+        <div class="status-note" style="margin-top:4px;">图例：<span style="color:#ef4444;font-weight:600;">■ 负向张力</span> · <span style="color:#3b82f6;font-weight:600;">■ 克制起伏</span> · <span style="color:#10b981;font-weight:600;">■ 正向松弛</span> · <span style="color:#f59e0b;font-weight:600;">■ 表演性抒情</span> · <span style="color:#64748b;font-weight:600;">■ 中性平直</span></div>
+      `;
+    }
+
+    function renderDimCompareHtml(data) {
+      const bDims = (data.before && data.before.dimensions) || {};
+      const aDims = (data.after && data.after.dimensions) || {};
+      const weights = (data.after && data.after.dimension_weights) || DEFAULT_WEIGHTS;
+      const deltas = data.dimension_deltas || {};
+      return Object.entries(DIM_NAMES).map(([key, baseName]) => {
+        const bv = Number(bDims[key] ?? 0).toFixed(1);
+        const av = Number(aDims[key] ?? 0).toFixed(1);
+        const d = Number(deltas[key] ?? 0);
+        const pct = Math.round((weights[key] ?? DEFAULT_WEIGHTS[key]) * 100);
+        const deltaCls = d < -0.5 ? "badge-pass" : d > 0.5 ? "badge-fail" : "badge-warn";
+        const deltaTxt = `${d >= 0 ? "+" : ""}${d.toFixed(1)}`;
+        return `
+          <div class="dim-cmp-card">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:6px;">
+              <strong>${escapeHtml(baseName)} (${pct}%)</strong>
+              <span class="badge ${deltaCls}">${bv} -&gt; ${av} (${deltaTxt})</span>
+            </div>
+            <div class="bar-bg" style="margin-bottom:4px;" title="Before: ${bv}"><div class="bar-fill mid" style="width:${Math.min(100, Number(bv))}%"></div></div>
+            <div class="bar-bg" title="After: ${av}"><div class="bar-fill ${Number(av) <= 25 ? "low" : Number(av) <= 45 ? "mid" : "high"}" style="width:${Math.min(100, Number(av))}%"></div></div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function renderCompareSummaryCardsHtml(data) {
+      const fl = data.fact_lock || { passed: true, missing: {}, added: {} };
+      const missingItems = Object.entries(fl.missing || {}).filter(([, v]) => v.length).map(([k, v]) => `${k}: ${v.join(", ")}`);
+      const addedItems = Object.entries(fl.added || {}).filter(([, v]) => v.length).map(([k, v]) => `${k}: ${v.join(", ")}`);
+      const tl = data.term_lock || { enabled: false };
+      const tlHtml = !tl.enabled
+        ? "未启用锁定术语"
+        : tl.passed
+        ? `<span class="badge badge-pass">PASS · 全部 ${tl.locked_terms.length} 项术语原样保留</span>`
+        : `<span class="badge badge-fail">FAIL · 缺失：${escapeHtml(tl.missing_terms.join(", "))}</span>`;
+      const bEmo = Number((data.before?.dimensions?.emotional_flatness) ?? 0).toFixed(1);
+      const aEmo = Number((data.after?.dimensions?.emotional_flatness) ?? 0).toFixed(1);
+      const bArc = data.before?.emotion?.arc_range ?? 0;
+      const aArc = data.after?.emotion?.arc_range ?? 0;
+      return `
+        <div class="kpi">
+          <div class="kpi-label">AI 风险总分变化</div>
+          <div style="font-size:16px;font-weight:800;margin-top:4px;">${data.before_score} -&gt; ${data.after_score} (${data.delta_score >= 0 ? "+" : ""}${data.delta_score})</div>
+          <div class="status-note">油腻分: ${data.before_over_humanization} -&gt; ${data.after_over_humanization}</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">情感真实度与弧线变化</div>
+          <div style="font-size:15px;font-weight:700;margin-top:4px;">情感风险: ${bEmo} -&gt; ${aEmo}</div>
+          <div class="status-note">段落情绪落差: ${bArc} -&gt; ${aArc} · 句长 CV: ${data.cv_before} -&gt; ${data.cv_after} (${data.length_delta_pct >= 0 ? "+" : ""}${data.length_delta_pct}%)</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Fact-Lock 事实硬核对</div>
+          <div style="margin-top:4px;">${fl.passed && !addedItems.length ? '<span class="badge badge-pass">PASS · 数字/版本/日期/代码全保留</span>' : '<span class="badge badge-warn">请人工复核差异项</span>'}</div>
+          ${missingItems.length ? `<div style="color:var(--fail-text);font-size:12px;margin-top:4px;">缺失: ${escapeHtml(missingItems.join(" | "))}</div>` : ""}
+          ${addedItems.length ? `<div style="color:var(--warn-text);font-size:12px;margin-top:4px;">新增数值(核查是否编造): ${escapeHtml(addedItems.join(" | "))}</div>` : ""}
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Term-Lock 术语锁</div>
+          <div style="margin-top:6px;">${tlHtml}</div>
+        </div>
+      `;
+    }
+
+    function selectSentence(sentObj) {
+      document.querySelectorAll("#hl-view .sent-span").forEach((el) => {
+        el.classList.toggle("sent-selected", Number(el.dataset.sid) === sentObj.id);
+      });
+      document.getElementById("selected-sent-box").innerHTML = renderSentenceDetailHtml(sentObj);
     }
 
     async function runInspect() {
@@ -1327,56 +2161,54 @@ def hv_py_af_helper(payload_json):
       const tlTxt = rep.term_lock.enabled ? (rep.term_lock.passed ? "Term PASS" : "Term FAIL") : "未启用";
       document.getElementById("kpi-extra").textContent = `${rep.rhythm.clause_cv ?? "--"} / ${tlTxt}`;
 
+      const weights = rep.dimension_weights || DEFAULT_WEIGHTS;
       const dimsEl = document.getElementById("dims-container");
       dimsEl.innerHTML = "";
-      for (const [key, label] of Object.entries(DIM_NAMES)) {
+      for (const [key, baseName] of Object.entries(DIM_NAMES)) {
         const val = rep.dimensions[key] ?? 0;
+        const pct = Math.round((weights[key] ?? DEFAULT_WEIGHTS[key]) * 100);
         const fillCls = val >= 46 ? "high" : val >= 25 ? "mid" : "low";
         dimsEl.innerHTML += `
           <div class="dim-row">
-            <div class="dim-head"><span>${label}</span><strong>${val}</strong></div>
+            <div class="dim-head"><span>${baseName} (${pct}%)</span><strong>${val}</strong></div>
             <div class="bar-bg"><div class="bar-fill ${fillCls}" style="width:${Math.min(100, val)}%"></div></div>
           </div>
         `;
       }
 
       const flagsEl = document.getElementById("flags-container");
-      const allFlags = [...(rep.structure_flags || []), ...(rep.over_humanization_flags || [])];
+      const allFlags = [...(rep.structure_flags || []), ...(rep.emotion_flags || []), ...(rep.over_humanization_flags || [])];
       if (rep.term_lock.enabled && !rep.term_lock.passed) {
         allFlags.push("缺失锁定术语: " + rep.term_lock.missing_terms.join(", "));
       }
       flagsEl.innerHTML = allFlags.length
         ? allFlags.map((f) => `<span class="flag-chip">${escapeHtml(f)}</span>`).join("")
-        : `<span class="badge badge-pass">无篇章结构或油腻告警</span>`;
+        : `<span class="badge badge-pass">无结构、情感伪饰或油腻告警</span>`;
+
+      const arcBox = document.getElementById("emotion-arc-box");
+      arcBox.innerHTML = renderEmotionArcHtml(rep.emotion);
+      arcBox.style.display = "block";
+      const discBox = document.getElementById("discourse-box");
+      if (discBox) {
+        if (data.discourse) {
+          discBox.innerHTML = renderDiscourseHtml(data.discourse);
+          discBox.style.display = "block";
+        } else {
+          discBox.style.display = "none";
+        }
+      }
+      document.getElementById("emotion-review-box").style.display = "none";
+      document.getElementById("run-emotion-review-btn").disabled = false;
 
       const hlEl = document.getElementById("hl-view");
-      hlEl.innerHTML = "";
       const sentById = new Map((data.sentences || []).map((s) => [s.id, s]));
-
-      for (const p of data.paragraphs || []) {
-        const pDiv = document.createElement("div");
-        pDiv.className = "para-block";
-        if (p.flags && p.flags.length) {
-          const tags = document.createElement("div");
-          tags.className = "para-tags";
-          tags.innerHTML = p.flags.map((fl) => `<span class="para-tag">${escapeHtml(fl)}</span>`).join("");
-          pDiv.appendChild(tags);
-        }
-        for (const s of p.sentences || []) {
-          const span = document.createElement("span");
-          span.className = "sent-span " + (s.severity === "high" ? "sent-high" : s.severity === "mid" ? "sent-mid" : "");
-          span.dataset.sid = s.id;
-          span.textContent = s.text + " ";
-          span.addEventListener("click", () => selectSentence(s));
-          pDiv.appendChild(span);
-        }
-        hlEl.appendChild(pDiv);
-      }
+      renderInteractiveHighlights(hlEl, data.paragraphs, selectSentence);
 
       const hsEl = document.getElementById("hotspot-list");
       const hotspots = (data.sentences || []).filter((s) => s.issues && s.issues.length);
       if (!hotspots.length) {
         hsEl.innerHTML = `<div class="hotspot-item">未检出词句级病灶，表达干净自然。</div>`;
+        document.getElementById("selected-sent-box").innerHTML = `<strong>选中句子诊断：</strong>点击左侧任意句子查看详情，当前无病灶。`;
       } else {
         hsEl.innerHTML = "";
         hotspots.forEach((s) => {
@@ -1393,20 +2225,234 @@ def hv_py_af_helper(payload_json):
         selectSentence(sentById.get(hotspots[0].id));
       }
 
-      document.getElementById("fix-prompt-preview").textContent = data.fix_prompt || "";
+      updateMainPromptPreview();
       document.getElementById("copy-prompt-btn").disabled = false;
       document.getElementById("export-md-btn").disabled = false;
       document.getElementById("gen-single-card-btn").disabled = false;
+      document.querySelectorAll(".main-ai-btn").forEach((b) => { b.disabled = false; });
+      const shareBtn = document.getElementById("share-prompt-btn");
+      if (shareBtn && navigator.share) {
+        shareBtn.style.display = "inline-flex";
+        shareBtn.disabled = false;
+      }
     }
+
+    document.querySelectorAll("#prompt-mode-switch .seg-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        activePromptMode = btn.dataset.pmode || "simple";
+        document.querySelectorAll("#prompt-mode-switch .seg-btn").forEach((b) => {
+          b.classList.toggle("active", b.dataset.pmode === activePromptMode);
+        });
+        updateMainPromptPreview();
+      });
+    });
+
+    document.querySelectorAll(".main-ai-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const label = activePromptMode === "simple" ? "普通版提示词" : "专业版提示词";
+        sendPromptToAi(getMainPromptText(), btn.dataset.ai, label);
+      });
+    });
+
+    document.getElementById("share-prompt-btn")?.addEventListener("click", () => {
+      sharePromptOnMobile(getMainPromptText(), "Human-Voice 文章润色提示词");
+    });
 
     document.getElementById("run-inspect-btn").addEventListener("click", runInspect);
 
+    document.getElementById("jump-to-after-btn").addEventListener("click", () => {
+      const panel = document.getElementById("inline-cmp-panel");
+      panel.scrollIntoView({ behavior: "smooth", block: "start" });
+      document.getElementById("after-paste-text").focus();
+    });
+
+    document.getElementById("run-emotion-review-btn").addEventListener("click", async () => {
+      const text = document.getElementById("inspect-text").value;
+      if (!text.trim()) { alert("请先输入待检验文本。"); return; }
+      const apiBase = document.getElementById("af-api-base").value.trim();
+      const apiKey = document.getElementById("af-api-key").value.trim();
+      const model = document.getElementById("af-model").value.trim();
+      const isLocal = /127\.0\.0\.1|localhost/i.test(apiBase);
+      if (!apiBase || (!apiKey && !isLocal)) {
+        const box = document.getElementById("emotion-review-box");
+        box.style.display = "block";
+        box.innerHTML = `<strong>请先配置下方 API Key（或切换 Ollama 本地模型）</strong><div class="status-note">已为你定位到下方配置区；填好后再次点击即可获得细微情感与潜台词点评。</div>`;
+        document.getElementById("af-api-key").scrollIntoView({ behavior: "smooth", block: "center" });
+        document.getElementById("af-api-key").focus();
+        return;
+      }
+      saveAfConfig();
+      const btn = document.getElementById("run-emotion-review-btn");
+      const old = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = "深度情感点评中...";
+      try {
+        const res = await ApiClient.emotionReview({
+          text,
+          preset: document.getElementById("preset-select").value,
+          api_base: apiBase,
+          api_key: apiKey,
+          model,
+        });
+        const rv = res.review || {};
+        const listHtml = (arr, emptyTxt) =>
+          (arr && arr.length) ? `<ul style="margin:4px 0 6px 18px;padding:0;">${arr.map((x) => `<li>${escapeHtml(x)}</li>`).join("")}</ul>` : `<div class="status-note">${emptyTxt}</div>`;
+        const box = document.getElementById("emotion-review-box");
+        box.style.display = "block";
+        box.innerHTML = `
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:6px;">
+            <strong>LLM 深度情感共鸣点评 · 真挚度 ${rv.authenticity_score ?? "--"}/100</strong>
+            <span class="badge badge-pass">${escapeHtml(rv.dominant_tone || "已点评")}</span>
+          </div>
+          <div>${escapeHtml(rv.summary || "")}</div>
+          <div style="margin-top:6px;"><strong>真实打动人的细节：</strong>${listHtml(rv.authentic_moments, "暂未识别出明显具身触点")}</div>
+          <div><strong>偏假/空泛的地方：</strong>${listHtml(rv.hollow_moments, "未发现明显伪抒情")}</div>
+          <div><strong>情感打磨建议：</strong>${listHtml(rv.rewrite_advice, "无额外建议")}</div>
+        `;
+      } catch (err) {
+        alert("LLM 情感点评失败: " + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = old;
+      }
+    });
+
+    // Step 2: Independent After paste & live comparison in Tab 1
+    function switchInlineSubtab(name) {
+      document.querySelectorAll(".inline-subtab-btn").forEach((b) => b.classList.toggle("active", b.dataset.subtab === name));
+      document.querySelectorAll(".subtab-panel").forEach((p) => p.classList.toggle("active", p.id === "subtab-" + name));
+    }
+    document.querySelectorAll(".inline-subtab-btn").forEach((btn) => {
+      btn.addEventListener("click", () => switchInlineSubtab(btn.dataset.subtab));
+    });
+
+    document.getElementById("after-file-upload").addEventListener("change", (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => { document.getElementById("after-paste-text").value = reader.result || ""; };
+      reader.readAsText(file, "utf-8");
+    });
+
+    document.getElementById("clear-after-btn").addEventListener("click", () => {
+      document.getElementById("after-paste-text").value = "";
+      document.getElementById("inline-cmp-result").style.display = "none";
+      lastInlineCompareResult = null;
+      lastInlineCompareSvg = "";
+    });
+
+    async function runInlineCompare() {
+      const before = document.getElementById("inspect-text").value;
+      const after = document.getElementById("after-paste-text").value;
+      if (!before.trim()) { alert("请先在上方「原文」区填入改写前文本。"); return; }
+      if (!after.trim()) { alert("请先在「步骤 2 成品区」粘贴 AI 改写后的成品。"); return; }
+      const preset = document.getElementById("preset-select").value;
+      const lock_terms = document.getElementById("lock-terms-input").value;
+      const data = await ApiClient.compare({ before, after, preset, lock_terms, include_details: true });
+      lastInlineCompareResult = data;
+      lastInlineCompareSvg = "";
+
+      document.getElementById("inline-cmp-result").style.display = "block";
+      const badge = document.getElementById("inline-cmp-badge");
+      badge.className = "badge " + (data.after_verdict.startsWith("PASS") ? "badge-pass" : data.after_verdict.startsWith("WARN") ? "badge-warn" : "badge-fail");
+      badge.textContent = `${data.before_score} -> ${data.after_score} (${data.delta_score >= 0 ? "+" : ""}${data.delta_score}) | ${data.after_verdict}`;
+
+      document.getElementById("inline-cmp-hero").innerHTML = renderCompareSummaryCardsHtml(data);
+      document.getElementById("inline-cmp-dims").innerHTML = renderDimCompareHtml(data);
+
+      const afterInsp = data.after_inspection || { paragraphs: [], sentences: [], fix_prompt: "" };
+      const hlEl = document.getElementById("inline-after-hl-view");
+      const sentBox = document.getElementById("inline-after-sent-box");
+      renderInteractiveHighlights(hlEl, afterInsp.paragraphs, (s) => {
+        sentBox.innerHTML = renderSentenceDetailHtml(s, "成品句无病灶");
+      });
+      const firstIssue = (afterInsp.sentences || []).find((s) => s.issues && s.issues.length);
+      sentBox.innerHTML = firstIssue
+        ? renderSentenceDetailHtml(firstIssue)
+        : `<strong>太棒了！</strong>当前成品未检出词句级 AI 病灶，点击左侧任意句子可查看原文。`;
+
+      document.getElementById("inline-round2-prompt").textContent = getRound2PromptText();
+      document.getElementById("inline-cmp-diff-viewer").innerHTML = renderDiffHtml(
+        data.diff || computeSimpleClientDiff(before, after)
+      );
+      document.getElementById("dl-inline-cmp-svg-btn").disabled = true;
+      document.getElementById("dl-inline-cmp-png-btn").disabled = true;
+      document.getElementById("inline-cmp-card-preview").innerHTML = `<span style="color:#94a3b8;font-size:13px;">点击上方「生成对比战报卡」即可生成可下载的 SVG / PNG 战报卡。</span>`;
+    }
+
+    document.getElementById("run-inline-cmp-btn").addEventListener("click", runInlineCompare);
+
+    document.querySelectorAll("#round2-mode-switch .seg-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        activeRound2PromptMode = btn.dataset.r2mode || "simple";
+        document.querySelectorAll("#round2-mode-switch .seg-btn").forEach((b) => {
+          b.classList.toggle("active", b.dataset.r2mode === activeRound2PromptMode);
+        });
+        document.getElementById("inline-round2-prompt").textContent = getRound2PromptText();
+      });
+    });
+
+    document.getElementById("copy-round2-prompt-btn").addEventListener("click", async () => {
+      const txt = getRound2PromptText() || document.getElementById("inline-round2-prompt").textContent;
+      if (!txt) return;
+      const ok = await copyTextSafely(txt);
+      const b = document.getElementById("copy-round2-prompt-btn");
+      const o = b.textContent;
+      b.textContent = ok ? "已复制 ✓" : "复制失败";
+      if (ok) showToast("已复制二轮修改提示词");
+      setTimeout(() => (b.textContent = o), 1500);
+    });
+
+    document.getElementById("promote-after-btn").addEventListener("click", async () => {
+      const after = document.getElementById("after-paste-text").value;
+      if (!after.trim()) return;
+      document.getElementById("inspect-text").value = after;
+      document.getElementById("after-paste-text").value = "";
+      document.getElementById("inline-cmp-result").style.display = "none";
+      await runInspect();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    });
+
+    document.getElementById("gen-inline-cmp-card-btn").addEventListener("click", async () => {
+      const before = document.getElementById("inspect-text").value;
+      const after = document.getElementById("after-paste-text").value;
+      if (!before.trim() || !after.trim()) return;
+      const res = await ApiClient.card({
+        before, after,
+        preset: document.getElementById("preset-select").value,
+        lock_terms: document.getElementById("lock-terms-input").value,
+      });
+      lastInlineCompareSvg = res.svg;
+      document.getElementById("inline-cmp-card-preview").innerHTML = res.svg;
+      document.getElementById("dl-inline-cmp-svg-btn").disabled = false;
+      document.getElementById("dl-inline-cmp-png-btn").disabled = false;
+      switchInlineSubtab("after-card");
+    });
+
+    document.getElementById("dl-inline-cmp-svg-btn").addEventListener("click", () => {
+      if (lastInlineCompareSvg) downloadTextFile(lastInlineCompareSvg, "human-voice-compare.svg", "image/svg+xml;charset=utf-8");
+    });
+    document.getElementById("dl-inline-cmp-png-btn").addEventListener("click", () => {
+      if (lastInlineCompareSvg) downloadSvgAsPng(lastInlineCompareSvg, "human-voice-compare.png");
+    });
+
+    document.getElementById("sync-to-tab2-btn").addEventListener("click", async () => {
+      document.getElementById("cmp-before").value = document.getElementById("inspect-text").value;
+      document.getElementById("cmp-after").value = document.getElementById("after-paste-text").value;
+      document.getElementById("cmp-preset").value = document.getElementById("preset-select").value;
+      document.getElementById("cmp-lock-terms").value = document.getElementById("lock-terms-input").value;
+      switchTab("compare");
+      await runCompare();
+    });
+
     document.getElementById("copy-prompt-btn").addEventListener("click", async () => {
-      if (!lastInspectResult) return;
-      await navigator.clipboard.writeText(lastInspectResult.fix_prompt);
+      const txt = getMainPromptText();
+      if (!txt) return;
+      const ok = await copyTextSafely(txt);
       const btn = document.getElementById("copy-prompt-btn");
       const old = btn.textContent;
-      btn.textContent = "已复制指令 ✓";
+      btn.textContent = ok ? "已复制 ✓" : "复制失败";
+      if (ok) showToast(`已复制${activePromptMode === "simple" ? "普通版" : "专业版"}提示词`);
       setTimeout(() => (btn.textContent = old), 1600);
     });
 
@@ -1500,9 +2546,15 @@ def hv_py_af_helper(payload_json):
     });
 
     document.getElementById("af-copy-btn").addEventListener("click", async () => {
-      await navigator.clipboard.writeText(document.getElementById("af-output-text").value);
+      const ok = await copyTextSafely(document.getElementById("af-output-text").value);
       const b = document.getElementById("af-copy-btn");
-      const o = b.textContent; b.textContent = "已复制 ✓"; setTimeout(() => b.textContent = o, 1400);
+      const o = b.textContent; b.textContent = ok ? "已复制 ✓" : "复制失败"; setTimeout(() => b.textContent = o, 1400);
+    });
+
+    document.getElementById("af-to-inline-cmp-btn").addEventListener("click", async () => {
+      document.getElementById("after-paste-text").value = document.getElementById("af-output-text").value;
+      await runInlineCompare();
+      document.getElementById("inline-cmp-panel").scrollIntoView({ behavior: "smooth", block: "start" });
     });
 
     document.getElementById("af-to-compare-btn").addEventListener("click", async () => {
@@ -1514,52 +2566,36 @@ def hv_py_af_helper(payload_json):
       await runCompare();
     });
 
+    document.getElementById("cmp-pull-home-btn").addEventListener("click", async () => {
+      document.getElementById("cmp-before").value = document.getElementById("inspect-text").value;
+      document.getElementById("cmp-after").value = document.getElementById("after-paste-text").value;
+      document.getElementById("cmp-preset").value = document.getElementById("preset-select").value;
+      document.getElementById("cmp-lock-terms").value = document.getElementById("lock-terms-input").value;
+      if (document.getElementById("cmp-before").value.trim() && document.getElementById("cmp-after").value.trim()) {
+        await runCompare();
+      }
+    });
+
     async function runCompare() {
       const before = document.getElementById("cmp-before").value;
       const after = document.getElementById("cmp-after").value;
       if (!before.trim() || !after.trim()) { alert("请同时填入 Before 和 After 两段文本。"); return; }
       const preset = document.getElementById("cmp-preset").value;
       const lock_terms = document.getElementById("cmp-lock-terms").value;
-      const data = await ApiClient.compare({ before, after, preset, lock_terms });
+      const data = await ApiClient.compare({ before, after, preset, lock_terms, include_details: true });
 
       const card = document.getElementById("cmp-result-card");
       card.style.display = "block";
       const badge = document.getElementById("cmp-summary-badge");
-      badge.className = "badge " + (data.after_verdict.startsWith("PASS") ? "badge-pass" : "badge-warn");
+      badge.className = "badge " + (data.after_verdict.startsWith("PASS") ? "badge-pass" : data.after_verdict.startsWith("WARN") ? "badge-warn" : "badge-fail");
       badge.textContent = `${data.before_score} -> ${data.after_score} (${data.delta_score >= 0 ? "+" : ""}${data.delta_score}) | ${data.after_verdict}`;
 
-      const fl = data.fact_lock || { passed: true, missing: {}, added: {} };
-      const missingItems = Object.entries(fl.missing || {}).filter(([, v]) => v.length).map(([k, v]) => `${k}: ${v.join(", ")}`);
-      const addedItems = Object.entries(fl.added || {}).filter(([, v]) => v.length).map(([k, v]) => `${k}: ${v.join(", ")}`);
+      document.getElementById("cmp-metrics").innerHTML = renderCompareSummaryCardsHtml(data);
+      document.getElementById("cmp-dims-compare").innerHTML = renderDimCompareHtml(data);
 
-      const tl = data.term_lock || { enabled: false };
-      const tlHtml = !tl.enabled
-        ? "未启用锁定术语"
-        : tl.passed
-        ? `<span class="badge badge-pass">PASS · 全部 ${tl.locked_terms.length} 项术语原样保留</span>`
-        : `<span class="badge badge-fail">FAIL · 缺失：${escapeHtml(tl.missing_terms.join(", "))}</span>`;
-
-      document.getElementById("cmp-metrics").innerHTML = `
-        <div class="kpi">
-          <div class="kpi-label">节奏与篇幅变化</div>
-          <div style="font-size:14px;font-weight:700;margin-top:4px;">句长 CV: ${data.cv_before} -&gt; ${data.cv_after}</div>
-          <div class="status-note">篇幅变化: ${data.length_delta_pct >= 0 ? "+" : ""}${data.length_delta_pct}% | 油腻分: ${data.before_over_humanization} -&gt; ${data.after_over_humanization}</div>
-        </div>
-        <div class="kpi">
-          <div class="kpi-label">Fact-Lock 事实硬核对</div>
-          <div style="margin-top:4px;">${fl.passed && !addedItems.length ? '<span class="badge badge-pass">PASS · 数字/版本/日期/代码全保留</span>' : '<span class="badge badge-warn">请人工复核差异项</span>'}</div>
-          ${missingItems.length ? `<div style="color:var(--fail-text);font-size:12px;margin-top:4px;">缺失: ${escapeHtml(missingItems.join(" | "))}</div>` : ""}
-          ${addedItems.length ? `<div style="color:var(--warn-text);font-size:12px;margin-top:4px;">新增数值(核查是否编造): ${escapeHtml(addedItems.join(" | "))}</div>` : ""}
-        </div>
-        <div class="kpi">
-          <div class="kpi-label">Term-Lock 术语锁</div>
-          <div style="margin-top:6px;">${tlHtml}</div>
-        </div>
-      `;
-
-      const diffItems = IS_STATIC_MODE
-        ? await callPyFunc("hv_py_diff", { before, after })
-        : computeSimpleClientDiff(before, after);
+      const diffItems = data.diff || (
+        IS_STATIC_MODE ? await callPyFunc("hv_py_diff", { before, after }) : computeSimpleClientDiff(before, after)
+      );
       document.getElementById("cmp-diff-viewer").innerHTML = renderDiffHtml(diffItems);
     }
 
@@ -1610,9 +2646,9 @@ def hv_py_af_helper(payload_json):
     });
 
     document.getElementById("copy-voice-btn").addEventListener("click", async () => {
-      await navigator.clipboard.writeText(lastVoiceMarkdown);
+      const ok = await copyTextSafely(lastVoiceMarkdown);
       const btn = document.getElementById("copy-voice-btn");
-      const old = btn.textContent; btn.textContent = "已复制 ✓"; setTimeout(() => (btn.textContent = old), 1500);
+      const old = btn.textContent; btn.textContent = ok ? "已复制 ✓" : "复制失败"; setTimeout(() => (btn.textContent = old), 1500);
     });
 
     document.getElementById("dl-voice-btn").addEventListener("click", () => {
@@ -1623,13 +2659,366 @@ def hv_py_af_helper(payload_json):
       btn.addEventListener("click", async () => {
         const target = document.getElementById(btn.dataset.target);
         if (!target) return;
-        await navigator.clipboard.writeText(target.textContent);
-        const old = btn.textContent; btn.textContent = "已复制 ✓"; setTimeout(() => (btn.textContent = old), 1400);
+        const ok = await copyTextSafely(target.textContent);
+        const old = btn.textContent; btn.textContent = ok ? "已复制 ✓" : "复制失败"; setTimeout(() => (btn.textContent = old), 1400);
       });
     });
 
+    function formatAnchor(item) {
+      if (item && item.paragraph_index !== undefined && item.paragraph_index !== null) {
+        let loc = `第${item.paragraph_index}段`;
+        if (item.line_start !== undefined && item.line_start !== null) {
+          loc += ` L${item.line_start}-L${item.line_end ?? item.line_start}`;
+        }
+        return loc;
+      }
+      return (item && (item.anchor || item.location)) || "全文";
+    }
+
+    function renderDiscourseHtml(disc) {
+      if (!disc || typeof disc !== "object") return "";
+      const dims = disc.dimensions || {};
+      const dimLabels = [
+        ["开篇清晰", dims.opening_clarity],
+        ["衔接过渡", dims.transition_flow],
+        ["密度起伏", dims.density_rhythm],
+        ["结尾呼应", dims.ending_echo],
+      ];
+      const pills = dimLabels
+        .map(([k, v]) => `<span class="flag-chip" style="background:#eff6ff;color:#1d4ed8;border-color:#bfdbfe;">${k}: ${v ?? "--"}</span>`)
+        .join(" ");
+      const findings = (disc.findings || []).slice(0, 6).map((f) => {
+        const anchor = escapeHtml(formatAnchor(f));
+        const evidenceHtml = f.evidence
+          ? `<div style="color:var(--muted);margin-top:2px;">证据：${escapeHtml(f.evidence)}</div>`
+          : "";
+        return `<div style="margin-top:6px;padding:6px 8px;border-left:3px solid #f59e0b;background:#fffbeb;border-radius:4px;font-size:12px;">
+          <div><strong>[${anchor}] ${escapeHtml(f.issue || f.title || "")}</strong></div>
+          ${evidenceHtml}
+          <div style="color:var(--muted);margin-top:2px;">修改依据：${escapeHtml(f.rationale || f.impact_basis || "")}</div>
+          <div style="margin-top:2px;">建议：${escapeHtml(f.suggestion || f.actionable_advice || "")}</div>
+        </div>`;
+      }).join("");
+      const strengths = (disc.strengths || []).slice(0, 4).map((s) => {
+        const anchor = escapeHtml(formatAnchor(s));
+        const evidenceHtml = s.evidence
+          ? `<div style="color:var(--muted);margin-top:2px;">依据：${escapeHtml(s.evidence)}</div>`
+          : "";
+        return `<div style="margin-top:6px;padding:6px 8px;border-left:3px solid #10b981;background:#ecfdf5;border-radius:4px;font-size:12px;">
+          <div><strong>[保留 · ${anchor}] ${escapeHtml(s.highlight || s.title || "")}</strong></div>
+          ${evidenceHtml}
+          <div style="color:var(--muted);margin-top:2px;">保留建议：${escapeHtml(s.keep_advice || s.actionable_advice || s.impact_basis || "")}</div>
+        </div>`;
+      }).join("");
+      return `
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
+          <strong>整体篇章结构诊断（${escapeHtml(disc.verdict || "")} · ${disc.overall_score ?? "--"}/100）</strong>
+          <div>${pills}</div>
+        </div>
+        ${findings || `<div class="status-note" style="margin-top:6px;">篇章主线、推进与收束整体顺畅，未检出显著结构断点。</div>`}
+        ${strengths}
+      `;
+    }
+
+    let lastPptMarkdown = "";
+
+    async function initPptTab() {
+      const staticNotice = document.getElementById("ppt-static-notice");
+      const capEl = document.getElementById("ppt-cap-status");
+      const fileInput = document.getElementById("ppt-file-input");
+      const runBtn = document.getElementById("run-ppt-audit-btn");
+      const renderCb = document.getElementById("ppt-render-checkbox");
+
+      if (IS_STATIC_MODE) {
+        if (staticNotice) staticNotice.style.display = "block";
+        if (capEl) capEl.textContent = "当前为 Pyodide 浏览器静态模式，PPT 诊断仅在本地服务模式可用。";
+        if (fileInput) fileInput.disabled = true;
+        if (runBtn) runBtn.disabled = true;
+        if (renderCb) renderCb.disabled = true;
+        return;
+      }
+
+      try {
+        const r = await fetch("/api/ppt/capabilities");
+        const caps = await r.json();
+        const pptxTag = caps.pptx_available ? "python-pptx 就绪" : "缺少 python-pptx";
+        const pxTag = caps.can_render_pixels
+          ? `像素渲染就绪 (${caps.preferred_backend})`
+          : "像素渲染未就绪（勾选 --render 时自动降级）";
+        if (capEl) capEl.textContent = `本地引擎状态：${pptxTag} · ${pxTag}`;
+        if (runBtn) runBtn.disabled = !caps.pptx_available;
+      } catch (err) {
+        if (capEl) capEl.textContent = `无法连接本地 PPT 诊断接口：${err.message || err}`;
+      }
+    }
+
+    function arrayBufferToBase64(buf) {
+      const bytes = new Uint8Array(buf);
+      let binary = "";
+      const chunk = 0x8000;
+      for (let i = 0; i < bytes.length; i += chunk) {
+        binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+      }
+      return btoa(binary);
+    }
+
+    function buildSimplePptPrompt(ev) {
+      const findings = (ev.findings || []).slice(0, 8);
+      const strengths = (ev.strengths || []).slice(0, 3);
+      const lines = [
+        `请帮我根据以下 PPT 体检结果，给这份《${ev.file || "演示文稿"}》（共 ${ev.slide_count || 0} 页）制定一套通俗、好改的优化方案：`,
+        "",
+        "最需要优先调整的问题：",
+      ];
+      if (findings.length) {
+        findings.forEach((item) => {
+          lines.push(`- [${item.slide}] ${item.title}（改法方向：${item.actionable_advice}）`);
+        });
+      } else {
+        lines.push("- 这份 PPT 整体结构与画面都比较健康，只需做微调顺句即可。");
+      }
+      if (strengths.length) {
+        lines.push("", "这些页面效果不错，请保持风格：");
+        strengths.forEach((item) => {
+          lines.push(`- [${item.slide}] ${item.title}`);
+        });
+      }
+      lines.push(
+        "",
+        "请你按上面提到的页码逐页输出：",
+        "1. 建议改写后的新标题（1 句话点明结论，不要空泛大词）；",
+        "2. 精简后的 3~5 条页面要点（长文字拆进演讲备注里）；",
+        "3. 画面与排版上的具体调整动作。"
+      );
+      return lines.join("\n");
+    }
+
+    function buildProPptPrompt(ev, md) {
+      return [
+        `请作为演示设计与叙事专家，针对《${ev.file || "PPT"}》（共 ${ev.slide_count || 0} 页）逐页输出重构方案（覆盖新标题、页面保留要点、演讲者备注拆分、配色/字号/对齐视觉修复），并保留报告中指出的样板页规范：`,
+        "",
+        md || "",
+      ].join("\n");
+    }
+
+    function getPptPromptText() {
+      if (!lastPptResult) return "";
+      const ev = lastPptResult.evaluation || {};
+      if (activePptPromptMode === "simple") return buildSimplePptPrompt(ev);
+      return buildProPptPrompt(ev, lastPptResult.report_markdown || "");
+    }
+
+    function updatePptPromptPreview() {
+      const pre = document.getElementById("ppt-prompt-preview");
+      if (!pre || !lastPptResult) return;
+      pre.textContent = getPptPromptText();
+    }
+
+    function updatePptFileLabel(file) {
+      const lbl = document.getElementById("ppt-file-label");
+      if (!lbl) return;
+      if (!file) {
+        lbl.textContent = "点击或拖拽选择本地 .pptx 文件";
+        return;
+      }
+      const mb = (file.size / (1024 * 1024)).toFixed(2);
+      lbl.textContent = `已选文件：${file.name}（${mb} MB）`;
+    }
+
+    function renderPptAuditResult(data) {
+      lastPptResult = data;
+      const ev = data.evaluation || {};
+      const dims = ev.dimensions || {};
+      const rinfo = ev.render_info || {};
+      lastPptMarkdown = data.report_markdown || "";
+
+      document.getElementById("ppt-result-box").style.display = "block";
+      document.getElementById("ppt-verdict-line").textContent =
+        `${ev.file || "PPT"} · ${ev.slide_count || 0} 页 · 结论：${ev.verdict || "N/A"}`;
+      document.getElementById("ppt-kpi-overall").textContent = `${ev.overall_score ?? "--"}`;
+      document.getElementById("ppt-kpi-content").textContent = `${dims.content_clarity ?? "--"}`;
+      document.getElementById("ppt-kpi-narrative").textContent = `${dims.narrative_arc ?? "--"}`;
+      document.getElementById("ppt-kpi-visual").textContent = `${dims.visual_texture ?? "--"}`;
+
+      const noteEl = document.getElementById("ppt-render-note");
+      if (rinfo.used) {
+        noteEl.textContent = `像素渲染诊断已启用（引擎：${rinfo.backend}，已分析 ${rinfo.slides_rendered} 页，像素质感分：${dims.pixel_texture ?? "--"}）。`;
+      } else if (rinfo.requested) {
+        noteEl.textContent = `像素渲染已自动降级：${rinfo.degraded_reason || "环境不可用"}`;
+      } else {
+        noteEl.textContent = "当前为快速结构分析模式（可勾选“开启真实像素渲染诊断”分析实际渲染画面）。";
+      }
+
+      const fEl = document.getElementById("ppt-findings-list");
+      const findings = ev.findings || [];
+      fEl.innerHTML = findings.length
+        ? findings.map((item) => `
+          <div class="hotspot-item" style="margin-bottom:6px;cursor:default;">
+            <div><strong>[${escapeHtml(item.slide)} · ${escapeHtml((item.severity || "").toUpperCase())}/${escapeHtml(item.category || "")}]</strong> ${escapeHtml(item.title || "")}</div>
+            <div style="color:var(--muted);margin-top:3px;">依据：${escapeHtml(item.impact_basis || "")}</div>
+            <div style="margin-top:3px;">建议：${escapeHtml(item.actionable_advice || "")}</div>
+          </div>
+        `).join("")
+        : `<div class="hotspot-item">未检出显著内容、叙事或版式问题。</div>`;
+
+      const sEl = document.getElementById("ppt-strengths-list");
+      const strengths = ev.strengths || [];
+      sEl.innerHTML = strengths.length
+        ? strengths.map((item) => `
+          <div class="hotspot-item" style="margin-bottom:6px;cursor:default;border-left:3px solid #10b981;">
+            <div><strong>[${escapeHtml(item.slide)} · ${escapeHtml(item.category || "")}]</strong> ${escapeHtml(item.title || "")}</div>
+            <div style="color:var(--muted);margin-top:3px;">依据：${escapeHtml(item.impact_basis || "")}</div>
+            <div style="margin-top:3px;">复用建议：${escapeHtml(item.actionable_advice || "")}</div>
+          </div>
+        `).join("")
+        : `<div class="status-note">暂无可沉淀样板页，建议优先修复高优先级问题。</div>`;
+
+      updatePptPromptPreview();
+      const pptShareBtn = document.getElementById("ppt-share-prompt-btn");
+      if (pptShareBtn && navigator.share) pptShareBtn.style.display = "inline-flex";
+    }
+
+    document.getElementById("ppt-file-input")?.addEventListener("change", (e) => {
+      updatePptFileLabel(e.target.files?.[0]);
+    });
+
+    const pptDropzone = document.getElementById("ppt-dropzone");
+    if (pptDropzone) {
+      ["dragenter", "dragover"].forEach((evt) => {
+        pptDropzone.addEventListener(evt, (e) => {
+          e.preventDefault();
+          pptDropzone.classList.add("dragover");
+        });
+      });
+      ["dragleave", "drop"].forEach((evt) => {
+        pptDropzone.addEventListener(evt, (e) => {
+          e.preventDefault();
+          pptDropzone.classList.remove("dragover");
+        });
+      });
+      pptDropzone.addEventListener("drop", (e) => {
+        const files = e.dataTransfer?.files;
+        if (!files || !files.length) return;
+        const input = document.getElementById("ppt-file-input");
+        if (input) {
+          input.files = files;
+          updatePptFileLabel(files[0]);
+        }
+      });
+    }
+
+    document.querySelectorAll("#ppt-prompt-mode-switch .seg-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        activePptPromptMode = btn.dataset.pptmode || "simple";
+        document.querySelectorAll("#ppt-prompt-mode-switch .seg-btn").forEach((b) => {
+          b.classList.toggle("active", b.dataset.pptmode === activePptPromptMode);
+        });
+        updatePptPromptPreview();
+      });
+    });
+
+    document.getElementById("ppt-copy-prompt-btn")?.addEventListener("click", async () => {
+      const txt = getPptPromptText();
+      if (!txt) return;
+      const ok = await copyTextSafely(txt);
+      const btn = document.getElementById("ppt-copy-prompt-btn");
+      const old = btn.textContent;
+      btn.textContent = ok ? "已复制 ✓" : "复制失败";
+      if (ok) showToast(`已复制 PPT ${activePptPromptMode === "simple" ? "普通版" : "专业版"}提示词`);
+      setTimeout(() => (btn.textContent = old), 1400);
+    });
+
+    document.getElementById("ppt-share-prompt-btn")?.addEventListener("click", () => {
+      sharePromptOnMobile(getPptPromptText(), "Human-Voice PPT 修改提示词");
+    });
+
+    document.querySelectorAll(".ppt-ai-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const label = activePptPromptMode === "simple" ? "PPT 普通版提示词" : "PPT 专业版提示词";
+        sendPromptToAi(getPptPromptText(), btn.dataset.ai, label);
+      });
+    });
+
+    document.getElementById("run-ppt-audit-btn")?.addEventListener("click", async () => {
+      if (IS_STATIC_MODE) return;
+      const errBox = document.getElementById("ppt-error-box");
+      errBox.style.display = "none";
+      const fileInput = document.getElementById("ppt-file-input");
+      const file = fileInput?.files?.[0];
+      if (!file) {
+        errBox.textContent = "请先选择一个本地 .pptx 文件。";
+        errBox.style.display = "block";
+        return;
+      }
+      const btn = document.getElementById("run-ppt-audit-btn");
+      const oldText = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = "正在诊断...";
+      try {
+        const buf = await file.arrayBuffer();
+        const b64 = arrayBufferToBase64(buf);
+        const renderPixels = Boolean(document.getElementById("ppt-render-checkbox")?.checked);
+        const resp = await fetch("/api/ppt/audit", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            filename: file.name,
+            content_base64: b64,
+            render_pixels: renderPixels,
+          }),
+        });
+        const data = await resp.json();
+        if (!resp.ok) throw new Error(data.error || `HTTP ${resp.status}`);
+        renderPptAuditResult(data);
+      } catch (err) {
+        errBox.textContent = `PPT 诊断失败：${err.message || err}`;
+        errBox.style.display = "block";
+      } finally {
+        btn.disabled = false;
+        btn.textContent = oldText;
+      }
+    });
+
+    document.getElementById("ppt-copy-md-btn")?.addEventListener("click", async () => {
+      if (!lastPptMarkdown) return;
+      const ok = await copyTextSafely(lastPptMarkdown);
+      const btn = document.getElementById("ppt-copy-md-btn");
+      const old = btn.textContent; btn.textContent = ok ? "已复制 ✓" : "复制失败"; setTimeout(() => (btn.textContent = old), 1400);
+    });
+
+    document.getElementById("ppt-dl-md-btn")?.addEventListener("click", () => {
+      if (!lastPptMarkdown) return;
+      downloadTextFile(lastPptMarkdown + "\n", "ppt-audit-report.md", "text/markdown;charset=utf-8");
+    });
+
+    async function initLanBanner() {
+      if (IS_STATIC_MODE) return;
+      try {
+        const r = await fetch("/api/health");
+        if (!r.ok) return;
+        const h = await r.json();
+        if (h.lan_url) {
+          lanAccessUrl = h.lan_url;
+          const pill = document.getElementById("lan-share-pill");
+          if (pill) {
+            pill.style.display = "inline-flex";
+            pill.title = `手机同 Wi-Fi 访问：${lanAccessUrl}`;
+          }
+        }
+      } catch (_) {}
+    }
+
+    document.getElementById("lan-share-pill")?.addEventListener("click", async () => {
+      if (!lanAccessUrl) return;
+      const ok = await copyTextSafely(lanAccessUrl);
+      showToast(ok ? `已复制手机访问地址：${lanAccessUrl}（同 Wi-Fi 打开即可）` : `手机同 Wi-Fi 打开：${lanAccessUrl}`);
+    });
+
     (async () => {
+      updateCharCount();
+      await initLanBanner();
       await loadBenchmarksList();
+      await initPptTab();
       const params = new URLSearchParams(window.location.search);
       const tabParam = params.get("tab");
       if (tabParam) switchTab(tabParam);

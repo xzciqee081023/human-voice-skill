@@ -1,5 +1,12 @@
 # Changelog
 
+## v3.3.0 — 2026-12-13
+### 情感真实度、4 维篇章诊断、PPT 视觉/叙事诊断与工作台全链路升级
+- **第 6 维「情感真实度与情绪起伏」与同屏成品对比**（`audit.py` + `inspector_core.py` + Web 工作台）：检出标贴式伪抒情、强制鸡汤升华与段落情绪弧线，并在首页直接提供独立成品粘贴对比与二轮精修。
+- **零依赖 4 维篇章结构诊断**（`tools/discourse_audit.py`，Pyodide 全端可用）：从开篇清晰度、段落过渡、信息密度起伏与结尾呼应给出 `[第N段]` 锚点、修改依据与优点保留清单。
+- **PPT 叙事、版式与画面质感诊断**（`tools/ppt_audit/` + `hv.py ppt [--render]` + Web Tab 5）：支持 `python-pptx` 结构提取（含 `GROUP`/表格、并集留白与长 PPT 归一化）及可选本机 PowerPoint COM / LibreOffice + PyMuPDF + Pillow 像素质感质检（对齐抖动、画面发灰/过曝与边缘拥挤）。
+- **工作台交互与自托管离线包**：支持「普通版（发任意 AI）/ 专业版」提示词一键切换与多 AI 快捷发送、`tools/build_pages.py --bundle-pyodide` 全自托管离线打包与 `--lan` 局域网绑定。
+
 ## v3.1.0 — 2026-12-08
 ### 2025–2026 前沿模型盲区自训练校准（3 组真实语体回归样本）
 - **新增 3 组对照 Benchmark**（总计 12 组内置样本）：`zh_deepseek_essay`（DeepSeek 公众号降维打击体）、`en_stealth_tech`（GPT/Claude 高频破折号技术复盘）、`en_academic`（Wikipedia `WP:AISIGNS` 英文学术伪客观升华体）。

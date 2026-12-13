@@ -13,3 +13,6 @@ Thumbs.db
 *.bak
 exports/
 _site/
+.cache/
+_site_china/
+_site_china.zip

@@ -31,7 +31,7 @@ from tools.inspector_core import (  # noqa: E402
     inspect_with_annotations,
 )
 
-SERVER_INFO = {"name": "human-voice", "version": "3.2.0"}
+SERVER_INFO = {"name": "human-voice", "version": "3.3.0"}
 DEFAULT_PROTOCOL_VERSION = "2024-11-05"
 PRESET_ENUM = ["general", "tech", "essay", "workplace", "academic", "social"]
 
@@ -39,8 +39,8 @@ MCP_TOOLS: list[dict[str, Any]] = [
     {
         "name": "audit_text",
         "description": (
-            "Quantified AI-writing diagnostic (L1-L5 risk score 0-100, over-humanization/greasy score, "
-            "rhythm CV, sentence hotspots, and surgical Fix Prompt)."
+            "Quantified AI-writing diagnostic (6-dimension risk score 0-100 incl. emotional_flatness, "
+            "over-humanization/greasy score, rhythm CV, sentence hotspots, and surgical Fix Prompt)."
         ),
         "inputSchema": {
             "type": "object",

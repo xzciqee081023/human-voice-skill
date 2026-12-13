@@ -194,8 +194,11 @@ class TestCardSVG(unittest.TestCase):
         cmp_svg = render_compare_card_svg(cmp_res, title="Stealth AI Rewrite")
         root2 = ET.fromstring(cmp_svg)
         self.assertTrue(root2.tag.endswith("svg"))
-        self.assertIn("46.1", cmp_svg)
-        self.assertIn("9.3", cmp_svg)
+        self.assertGreaterEqual(cmp_res["before_score"], 46.0)
+        self.assertLessEqual(cmp_res["after_score"], 25.0)
+        self.assertIn(f"{cmp_res['before_score']:.1f}", cmp_svg)
+        self.assertIn(f"{cmp_res['after_score']:.1f}", cmp_svg)
+        self.assertIn("Emotional Flatness", cmp_svg)
         self.assertIn("PASS (6)", cmp_svg)
 
 
@@ -361,7 +364,7 @@ class TestV3HTTPServerEndpoints(unittest.TestCase):
     def test_health_card_and_autofix_validation(self) -> None:
         with self.opener.open(self.base_url + "/api/health", timeout=5) as resp:
             health = json.loads(resp.read().decode("utf-8"))
-            self.assertEqual(health["version"], "3.2.0")
+            self.assertEqual(health["version"], "3.3.0")
 
         before = (BENCH_DIR / "zh_workplace_before.md").read_text(encoding="utf-8")
         after = (BENCH_DIR / "zh_workplace_after.md").read_text(encoding="utf-8")
