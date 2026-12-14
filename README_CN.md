@@ -6,6 +6,7 @@
 > 一套零第三方依赖的**写作 ESLint + 自动闭环改写引擎 + Fact/Term-Lock 校验 + 原生 MCP Server + 在线工作台**（`SKILL.md` + Python 3.10+ + Pyodide 零安装网页版）。
 
 [![Release v3.3.0](https://img.shields.io/badge/Release-v3.3.0_Marketplace-111827?style=flat-square&logo=github)](https://github.com/xzciqee081023/human-voice-skill/releases/tag/v3.3.0)
+[![PyPI](https://img.shields.io/pypi/v/human-voice?style=flat-square&logo=pypi&logoColor=white&color=3776ab)](https://pypi.org/project/human-voice/)
 [![Live Playground](https://img.shields.io/badge/Playground-在线免装试玩-2457f5?style=flat-square&logo=googlechrome&logoColor=white)](https://xzciqee081023.github.io/human-voice-skill/)
 [![CI](https://github.com/xzciqee081023/human-voice-skill/actions/workflows/ci.yml/badge.svg)](https://github.com/xzciqee081023/human-voice-skill/actions/workflows/ci.yml)
 [![Zero Dependency](https://img.shields.io/badge/Python-3.10%2B_零依赖-10b981?style=flat-square)](./hv.py)
@@ -59,6 +60,10 @@
 
 ### 2. 统一命令行 `hv.py`（文本功能 Python 3.10+ 零第三方依赖）
 ```bash
+# 从 PyPI 一键安装（文本功能零第三方依赖；需要 PPT 视觉诊断可加 [ppt]）
+pip install human-voice
+# 可选：pip install "human-voice[ppt]"
+
 # 单文件或目录扫描体检（>25 分返回退出码 1，可直接做 CI 门禁，同时输出篇章结构摘要）
 python hv.py check benchmarks/zh_stealth_ai_before.md --preset essay --with-fix-prompt
 

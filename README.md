@@ -6,6 +6,7 @@
 > A zero-dependency, test-driven AI-writing ESLint, Auto-Loop rewriter, Fact-Lock / Term-Lock verifier, MCP Server & Voice DNA Agent Skill (`SKILL.md` + Python 3.10+ + Browser Playground).
 
 [![Release v3.3.0](https://img.shields.io/badge/Release-v3.3.0_Marketplace-111827?style=flat-square&logo=github)](https://github.com/xzciqee081023/human-voice-skill/releases/tag/v3.3.0)
+[![PyPI](https://img.shields.io/pypi/v/human-voice?style=flat-square&logo=pypi&logoColor=white&color=3776ab)](https://pypi.org/project/human-voice/)
 [![Live Playground](https://img.shields.io/badge/Playground-Try_Online_(Zero_Install)-2457f5?style=flat-square&logo=googlechrome&logoColor=white)](https://xzciqee081023.github.io/human-voice-skill/)
 [![CI](https://github.com/xzciqee081023/human-voice-skill/actions/workflows/ci.yml/badge.svg)](https://github.com/xzciqee081023/human-voice-skill/actions/workflows/ci.yml)
 [![Zero Dependency](https://img.shields.io/badge/Python-3.10%2B_Zero_Dependencies-10b981?style=flat-square)](./hv.py)
@@ -59,6 +60,10 @@ Open the [**Human-Voice Online Playground**](https://xzciqee081023.github.io/hum
 
 ### 2. Test-Driven CLI (`hv.py`) — Zero Third-Party Dependencies for Text
 ```bash
+# Install from PyPI (zero dependencies for text; add [ppt] for slide visual audit)
+pip install human-voice
+# Optional: pip install "human-voice[ppt]"
+
 # Audit a file or directory (exit 1 if AI Risk > 25, suitable for CI; includes discourse summary)
 python hv.py check benchmarks/zh_stealth_ai_before.md --preset essay --with-fix-prompt
 
