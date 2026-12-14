@@ -107,6 +107,14 @@ class TestAutoFixer(unittest.TestCase):
         self.assertEqual(res["best_round"], 1)
         self.assertEqual(res["final_text"], r1_text)
 
+    def test_rejected_short_candidate_cannot_certify_failing_original(self) -> None:
+        before = (BENCH_DIR / "zh_tech_blog_before.md").read_text(encoding="utf-8")
+        res = auto_fix_text(before, preset="tech", max_rounds=1, llm_callable=lambda _: "我去看了日志。")
+        self.assertFalse(res["rounds"][0]["accepted_as_best"])
+        self.assertEqual(res["final_text"], before)
+        self.assertGreater(res["final_score"], res["target_score"])
+        self.assertFalse(res["passed"])
+
     def test_mock_openai_http_endpoint_and_key_redaction(self) -> None:
         secret_key = "sk-super-secret-test-999"
         before_in = (BENCH_DIR / "zh_workplace_before.md").read_text(encoding="utf-8")

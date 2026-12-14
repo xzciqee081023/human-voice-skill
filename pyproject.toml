@@ -1,6 +1,6 @@
 [build-system]
-requires = ["setuptools>=68.0"]
-build-backend = "setuptools.build_meta"
+requires = ["hatchling>=1.24"]
+build-backend = "hatchling.build"
 
 [project]
 name = "human-voice"
@@ -53,9 +53,14 @@ Repository = "https://github.com/xzciqee081023/human-voice-skill"
 Issues = "https://github.com/xzciqee081023/human-voice-skill/issues"
 Changelog = "https://github.com/xzciqee081023/human-voice-skill/blob/main/CHANGELOG.md"
 
-[tool.setuptools]
-py-modules = ["hv"]
-
-[tool.setuptools.packages.find]
-where = ["."]
-include = ["tools*"]
+[tool.hatch.build.targets.wheel]
+only-include = [
+  "hv.py",
+  "tools",
+  "skills/human-voice/scripts",
+  "benchmarks",
+]
+exclude = [
+  "**/__pycache__",
+  "**/*.pyc",
+]

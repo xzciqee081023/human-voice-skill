@@ -73,9 +73,9 @@ NUMBER_TOKEN_RE = re.compile(
 )
 # Bind number + unit pairs (e.g. 500ms, 10MB, -4dB, 28.6%) so unit swaps like 500ms -> 500s are caught
 QUANTITY_TOKEN_RE = re.compile(
-    r"(?<![A-Za-z0-9_])([+-±]?)(\d{1,3}(?:,\d{3})+|\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)"
+    r"(?<![A-Za-z0-9_])([-+±]?)(\d{1,3}(?:,\d{3})+|\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)"
     r"\s*(?:(ms|us|μs|ns|KB|MB|GB|TB|PB|QPS|TPS|Hz|kHz|MHz|GHz|dB|μm|nm|mm|cm|km|px)\b|(秒|分钟|小时|天|周|月|万|亿|倍|元|美元))"
-    r"|(?<![A-Za-z0-9_])([+-±]?)(\d{1,3}(?:,\d{3})+|\d+(?:\.\d+)?)(s|m|K)\b",
+    r"|(?<![A-Za-z0-9_])([-+±]?)(\d{1,3}(?:,\d{3})+|\d+(?:\.\d+)?)(s|m|K)\b",
     re.IGNORECASE,
 )
 
