@@ -5,6 +5,7 @@
 > **让 AI 写得像“一个真实的人”，而不是像“公关部、教科书或油腻营销号”。**
 > 一套零第三方依赖的**写作 ESLint + 自动闭环改写引擎 + Fact/Term-Lock 校验 + 原生 MCP Server + 在线工作台**（`SKILL.md` + Python 3.10+ + Pyodide 零安装网页版）。
 
+[![Release v3.3.0](https://img.shields.io/badge/Release-v3.3.0_Marketplace-111827?style=flat-square&logo=github)](https://github.com/xzciqee081023/human-voice-skill/releases/tag/v3.3.0)
 [![Live Playground](https://img.shields.io/badge/Playground-在线免装试玩-2457f5?style=flat-square&logo=googlechrome&logoColor=white)](https://xzciqee081023.github.io/human-voice-skill/)
 [![CI](https://github.com/xzciqee081023/human-voice-skill/actions/workflows/ci.yml/badge.svg)](https://github.com/xzciqee081023/human-voice-skill/actions/workflows/ci.yml)
 [![Zero Dependency](https://img.shields.io/badge/Python-3.10%2B_零依赖-10b981?style=flat-square)](./hv.py)
@@ -13,7 +14,7 @@
 
 市面上常见的“去 AI 味 Prompt”（包括不少开源热门模板）大多只有一张禁词表：删掉“值得注意的是”，模型就换成“不可否认的是”；用力过猛时，甚至把技术复盘或学术段落洗成“家人们谁懂啊🔥”的营销号腔，顺手把版本号和实验指标也改丢了。
 
-`human-voice` 把文本去 AI 味做成**“带单元测试的自动化改写流水线”**——5 维量化打分（`0–100`）、防油腻护栏、代码级事实锁/术语锁，不达标自动打回重改，亮绿灯才交稿。
+`human-voice` 把文本与演示文稿打磨做成**“带单元测试的自动化质检流水线”**——**6 维量化打分（含情感真实度与情绪弧线）+ 4 维整体篇章结构诊断 + PPT 视觉与叙事诊断**，配合防油腻护栏和代码级事实锁/术语锁，不达标自动打回重改。
 
 <p align="center">
   <img src="./docs/assets/workbench-hero.png" alt="Human-Voice Inspector 本地/在线工作台实机截图" width="94%" />
@@ -37,29 +38,32 @@
 
 ## 为什么选 `human-voice`（vs 纯 Prompt 禁词清单）
 
-| 能力维度 | 纯 Prompt 禁词表 | `human-voice` v3.0 |
+| 能力维度 | 纯 Prompt 禁词表 | `human-voice` v3.3 |
 | :--- | :--- | :--- |
-| **免安装在线试玩** | 自己复制 Prompt 来回贴 | [**浏览器本地 Pyodide 工作台**](https://xzciqee081023.github.io/human-voice-skill/) — 在浏览器沙箱跑同一份 Python 引擎，文本零上传 |
-| **自动闭环改写 (`hv.py fix`)** | 改一次听天由命 | **体检 → 改写 → 复检 → Critic 精准打回**；自动保留 Best-of-N 最低风险版本 |
-| **防矫枉过正（防油腻）** | 极易洗成微商/播客浮夸腔 | 内置 `over_humanization_score` 护栏，拦截油腻口癖、Emoji 轰炸与学术感叹号 |
-| **事实与术语硬锁** | 靠 Prompt 口头嘱咐 | 代码级 **Fact-Lock（数字/版本/日期/代码）** + `--lock-terms` 术语一字不改 |
-| **抓第 2 代隐蔽专栏 AI 味** | 抓不到流畅的长文伪人味 | 专项识别元叙事报幕、通稿式枚举、语域割裂、贴标人设与段末警句升华 |
-| **原生 MCP & GitHub Action** | 无 | `hv.py mcp` 一键接入 Cursor/Claude/Antigravity；PR 文档门禁 + 可晒图 SVG/PNG 战报卡 |
+| **免安装在线 / 离线自托管工作台** | 自己复制 Prompt 来回贴 | [**自托管 Pyodide 网页工作台**](https://xzciqee081023.github.io/human-voice-skill/)（支持 `--bundle-pyodide` 离线无外网 CDN）+ 首页同屏成品对比 |
+| **6 维情感与隐蔽专栏诊断** | 抓不到伪抒情和流畅 AI 腔 | 检出标贴式伪抒情、强制正能量升华、段落情感起伏弧线，以及元叙事报幕、通稿枚举和子句均质度 |
+| **4 维整体篇章结构诊断** | 只盯单句、不看全文结构 | 零依赖检测开篇清晰度、段落过渡、密度起伏与结尾呼应，输出 `[第N段]` 锚点、依据与优点保留清单 |
+| **PPT 叙事与画面质感诊断** | 仅看纯文本 | `hv.py ppt [--render]` + Tab 5：支持分组图形/表格解析、并集留白、可选本机 COM/PyMuPDF 像素质感质检 |
+| **普通版 / 专业版提示词 & Auto-Loop** | 改一次听天由命 | `hv.py fix` 自动闭环保留 Best-of-N；工作台支持 **普通版（发任意 AI）/ 专业版** 切换并一键跳转 AI 对话 |
+| **防油腻、硬锁与原生生态集成** | 容易丢失事实或变油腻 | `over_humanization_score` 护栏、代码级 **Fact/Term-Lock**、`hv.py mcp`、**GitHub Action (`v3.3.0`)** 与战报卡 |
 
 ---
 
 ## 4 种开箱即用方式
 
 ### 1. 在线免装工作台 & 本地工作台（同一份代码双模运行）
-直接打开 [**Online Playground**](https://xzciqee081023.github.io/human-voice-skill/)，或在本地运行 `python hv.py serve`（Windows 可双击 [`launch_inspector.bat`](./launch_inspector.bat)）：
-- 原文逐句红/黄病灶高亮 + 一键复制外科修改 Prompt
-- **Auto-Loop 一键闭环改写**（支持 DeepSeek / OpenAI / 本地 Ollama），实时查看每轮分数轨迹与红绿逐行 Diff
+直接打开 [**Online Playground**](https://xzciqee081023.github.io/human-voice-skill/)，或在本地运行 `python hv.py serve --lan`（Windows 可双击 [`tools/launch_workbench.cmd`](./tools/launch_workbench.cmd)）：
+- 原文逐句红/黄病灶高亮 + **4 维篇章结构诊断** + **普通版 / 专业版提示词切换**并一键发送给 DeepSeek/豆包/Kimi/ChatGPT 等
+- 首页独立 **AI 改写成品同屏对比与二轮精修**、**Auto-Loop 闭环改写**，以及 **Tab 5 PPT 视觉与叙事诊断**
 - 一键导出 **暗夜极客风 SVG / 2x 高清 PNG 战报卡** 与 **个人文风 DNA**
 
-### 2. 统一命令行 `hv.py`（Python 3.10+ 零第三方依赖）
+### 2. 统一命令行 `hv.py`（文本功能 Python 3.10+ 零第三方依赖）
 ```bash
-# 单文件或目录扫描体检（>25 分返回退出码 1，可直接做 CI 门禁）
+# 单文件或目录扫描体检（>25 分返回退出码 1，可直接做 CI 门禁，同时输出篇章结构摘要）
 python hv.py check benchmarks/zh_stealth_ai_before.md --preset essay --with-fix-prompt
+
+# PPT 分项内容、叙事弧线与画面质感诊断（--render 可选像素级渲染质检）
+python hv.py ppt deck.pptx --render --report ppt-report.md
 
 # Auto-Loop 自动闭环改写，直到 AI 风险分 <= 25 且 Fact/Term-Lock 全过
 export HV_API_BASE="https://api.deepseek.com/v1"
@@ -99,7 +103,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: xzciqee081023/human-voice-skill@main
+      - uses: xzciqee081023/human-voice-skill@v3.3.0
         with:
           paths: "docs/,README.md"
           preset: "tech"
@@ -137,7 +141,7 @@ jobs:
 - **Windows (PowerShell)**：`powershell -ExecutionPolicy Bypass -File .\install.ps1 -Target shared`
 - **macOS / Linux**：`bash ./install.sh shared`
 
-更多方法论与演进路线见 [docs/methodology.md](./docs/methodology.md)、[CHANGELOG.md](./CHANGELOG.md) 与 [ROADMAP.md](./ROADMAP.md)。
+更多方法论、贡献指南、安全策略与演进路线见 [docs/methodology.md](./docs/methodology.md)、[CONTRIBUTING.md](./CONTRIBUTING.md)、[SECURITY.md](./SECURITY.md)、[CHANGELOG.md](./CHANGELOG.md) 与 [ROADMAP.md](./ROADMAP.md)。
 
 ## License
 

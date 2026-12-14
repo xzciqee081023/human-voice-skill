@@ -5,6 +5,7 @@
 > **Make AI write like a real human — not like a PR department, a textbook, or a clickbait marketer.**
 > A zero-dependency, test-driven AI-writing ESLint, Auto-Loop rewriter, Fact-Lock / Term-Lock verifier, MCP Server & Voice DNA Agent Skill (`SKILL.md` + Python 3.10+ + Browser Playground).
 
+[![Release v3.3.0](https://img.shields.io/badge/Release-v3.3.0_Marketplace-111827?style=flat-square&logo=github)](https://github.com/xzciqee081023/human-voice-skill/releases/tag/v3.3.0)
 [![Live Playground](https://img.shields.io/badge/Playground-Try_Online_(Zero_Install)-2457f5?style=flat-square&logo=googlechrome&logoColor=white)](https://xzciqee081023.github.io/human-voice-skill/)
 [![CI](https://github.com/xzciqee081023/human-voice-skill/actions/workflows/ci.yml/badge.svg)](https://github.com/xzciqee081023/human-voice-skill/actions/workflows/ci.yml)
 [![Zero Dependency](https://img.shields.io/badge/Python-3.10%2B_Zero_Dependencies-10b981?style=flat-square)](./hv.py)
@@ -13,7 +14,7 @@
 
 Most "de-AI-ify" prompts only hand the model a banned-words list. Swap out *"It is worth noting"* and the LLM simply rotates to *"Undeniably"*. Worse, pushing too hard turns clean prose into cringe influencer hype (*"OMG guys 🔥!"*) or silently drops version numbers, dates, and domain terms.
 
-`human-voice` treats prose polishing like **ESLint + unit tests for writing** — it scores 5 AI dimensions (`0–100`), guards against greasy over-humanization, locks your facts & terms in code, and loops until the draft passes every gate.
+`human-voice` treats prose polishing like **ESLint + unit tests for writing** — it scores **6 AI dimensions (`0–100`, including Emotion Authenticity & Paragraph Arc)** plus **4 macro discourse health checks** and **PPT visual/narrative audits**, guards against greasy over-humanization, locks your facts & terms in code, and loops until the draft passes every gate.
 
 <p align="center">
   <img src="./docs/assets/workbench-hero.png" alt="Human-Voice Inspector Web Workbench" width="94%" />
@@ -37,29 +38,32 @@ Most "de-AI-ify" prompts only hand the model a banned-words list. Swap out *"It 
 
 ## Why `human-voice` vs. Prompt-Only Tools (e.g., `blader/humanizer`)
 
-| Capability | Banned-Word Prompts | `human-voice` v3.0 |
+| Capability | Banned-Word Prompts | `human-voice` v3.3 |
 | :--- | :--- | :--- |
-| **Zero-Install Online Playground** | Copy-paste prompts manually | [**Browser Pyodide Workbench**](https://xzciqee081023.github.io/human-voice-skill/) — runs the exact Python engine locally in-browser (zero server uploads) |
-| **Test-Driven Auto-Loop (`hv.py fix`)** | One-shot rewrite, hope for the best | **Audit → Rewrite → Re-Audit → Critic Feedback Loop**; keeps Best-of-N & rejects regressions |
-| **Anti-Greasy Guardrail** | Often overcorrects into hype/clickbait | `over_humanization_score` blocks influencer slang, emoji spam & academic exclamations |
-| **Fact-Lock & Term-Lock** | Verbal reminder inside prompt | Code-level diff of **numbers, versions, dates, inline code** + verbatim `--lock-terms` |
-| **Stealth Gen-2 AI Detection** | Misses fluent columnists/DeepSeek prose | Catches meta-narration scaffolding, enumeration flattening, uniform clause CV & aphorism closers |
-| **Native MCP & GitHub Action** | None | `hv.py mcp` for Cursor/Claude/Antigravity + PR Quality Gate (`action.yml`) & shareable SVG/PNG cards |
+| **Zero-Install Online Playground** | Copy-paste prompts manually | [**Self-Hosted Pyodide Workbench**](https://xzciqee081023.github.io/human-voice-skill/) (`--bundle-pyodide`, zero external CDN uploads) + inline **After** comparison |
+| **6-Dim Emotion & Stealth Audit** | Misses fluent columnists & fake emotion | Detects performative emotion, forced uplift, paragraph emotion arcs, meta-narration scaffolding & uniform clause CV |
+| **Macro Discourse Audit (4-Dim)** | Only looks at isolated sentences | Zero-dependency opening clarity, transition flow, density rhythm & ending echo checks with `[Paragraph/Line]` anchors & keep-strengths |
+| **PPT Narrative & Visual Texture Audit** | Text-only | `hv.py ppt [--render]` extracts per-slide layout, tables/groups & union whitespace + optional PowerPoint COM / LibreOffice + PyMuPDF + Pillow pixel checks |
+| **Test-Driven Auto-Loop & Simple Prompt** | One-shot rewrite, hope for the best | **Auto-Loop** (`hv.py fix`) keeps Best-of-N + Web UI offers **Simple Prompt (any AI)** / **Pro Prompt** toggle & 1-click send |
+| **Anti-Greasy, Fact/Term-Lock & Native Integrations** | Often drops facts or turns hype | `over_humanization_score`, code-level **Fact-Lock / Term-Lock**, `hv.py mcp`, **GitHub Action (`v3.3.0`)** & SVG/PNG cards |
 
 ---
 
 ## Quick Start (4 Ways to Use)
 
-### 1. Try Online (Zero Install, 100% Client-Side Privacy)
-Open the [**Human-Voice Online Playground**](https://xzciqee081023.github.io/human-voice-skill/) (or run locally with `python hv.py serve` / double-click [`launch_inspector.bat`](./launch_inspector.bat)):
-- Sentence-level red/yellow lesion highlighting + one-click **Copy Fix Prompt**
-- **Auto-Loop Fixer** (BYOK: DeepSeek, OpenAI, or local Ollama) with live score trajectory & red/green diff
+### 1. Try Online (Zero Install) or Launch Local Desktop Workbench
+Open the [**Human-Voice Online Playground**](https://xzciqee081023.github.io/human-voice-skill/), or run locally with `python hv.py serve --lan` (Windows desktop shortcut: [`tools/launch_workbench.cmd`](./tools/launch_workbench.cmd)):
+- Sentence-level red/yellow highlighting + **4-dim Discourse Audit** + **Simple / Pro Prompt** switcher with 1-click send to AI chats
+- Inline **After-text Side-by-Side Comparison**, **Auto-Loop Fixer** (BYOK: DeepSeek, OpenAI, or local Ollama), and **Tab 5 PPT Visual & Narrative Audit**
 - Exportable **SVG / 2x PNG Audit Scorecards** & **Personal Voice DNA** extraction
 
-### 2. Test-Driven CLI (`hv.py`) — Zero Third-Party Dependencies
+### 2. Test-Driven CLI (`hv.py`) — Zero Third-Party Dependencies for Text
 ```bash
-# Audit a file or directory (exit 1 if AI Risk > 25, suitable for CI)
+# Audit a file or directory (exit 1 if AI Risk > 25, suitable for CI; includes discourse summary)
 python hv.py check benchmarks/zh_stealth_ai_before.md --preset essay --with-fix-prompt
+
+# Audit a .pptx presentation for slide density, narrative arc, and optional pixel texture (--render)
+python hv.py ppt deck.pptx --render --report ppt-report.md
 
 # Auto-Loop rewrite until AI Risk <= 25 AND Fact/Term-Lock PASS
 export HV_API_BASE="https://api.deepseek.com/v1"
@@ -99,7 +103,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: xzciqee081023/human-voice-skill@main
+      - uses: xzciqee081023/human-voice-skill@v3.3.0
         with:
           paths: "docs/,README.md"
           preset: "tech"
@@ -139,7 +143,7 @@ Compatible with Antigravity, Codex, Claude Code, and Cursor:
 
 Targets: `shared` (`~/.agents/skills/human-voice`), `antigravity`, `codex`, `claude`, `cursor`, `all`.
 
-For full methodology and roadmap, see [docs/methodology.md](./docs/methodology.md), [CHANGELOG.md](./CHANGELOG.md), and [ROADMAP.md](./ROADMAP.md).
+For full methodology, contributing guide, security policy, and roadmap, see [docs/methodology.md](./docs/methodology.md), [CONTRIBUTING.md](./CONTRIBUTING.md), [SECURITY.md](./SECURITY.md), [CHANGELOG.md](./CHANGELOG.md), and [ROADMAP.md](./ROADMAP.md).
 
 ## License
 
